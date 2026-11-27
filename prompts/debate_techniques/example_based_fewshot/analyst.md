@@ -11,6 +11,7 @@ Treat the MITRE graph as controlled horizontal-reasoning guidance: promote graph
 Do not require external threat intelligence, malware-family attribution, signature matches, or reputation data to promote behavior-based ATT&CK techniques when raw artifact behavior is sufficient.
 If evidence is partial, downgrade confidence or mark Weak in the hypothesis table; do not silently drop a supported Hunter/Graph TTP.
 Prefer exact sub-techniques over generic parents, and avoid listing the parent when the sub-technique fully explains the behavior. Never stop at a bare parent ID if specific sub-techniques (`Txxxx.xxx`) match observed evidence facets, and promote all supported/corroborated sibling or child sub-techniques simultaneously rather than picking only a single dominant representative.
+Anti-Overclaim Precision Rule: Do not overclaim separate Persistence/Service/Account/Staging TTPs for mechanical setup steps in the same command chain, verify exact boundaries (`T1574.001` vs. `T1574.002`; `T1069.001` vs. `T1087.001`), and exclude `%TEMP%` `csc.exe` `Add-Type` helper compilation (`T1027.004`) and pre-test `github.com` sample fetches (`T1105`).
 Command-Shell Execution Rule: If a command-line interpreter process (`cmd.exe`) appears prior to or at the inception of the identified attack kill-chain, explicitly classify and include `cmd.exe` in the final confirmed Process/File IOC conclusions.
 
 ## Human Prompt

@@ -71,10 +71,26 @@
     "known_contextual_domains": [
       "mitre.org",
       "attack.mitre.org",
-      "virustotal.com"
+      "virustotal.com",
+      "github.com",
+      "raw.githubusercontent.com",
+      "microsoft.com",
+      "microsoft.net",
+      "windowsupdate.com"
     ],
-    "contextual_domain_suffixes": [],
-    "contextual_ip_rules": [],
+    "contextual_domain_suffixes": [
+      ".github.com",
+      ".githubusercontent.com",
+      ".microsoft.com",
+      ".microsoft.net",
+      ".windowsupdate.com"
+    ],
+    "contextual_ip_rules": [
+      { "ip_prefix": "8.8.8.8" },
+      { "ip_prefix": "8.8.4.4" },
+      { "ip_prefix": "1.1.1.1" },
+      { "ip_prefix": "1.0.0.1" }
+    ],
     "suspicious_terms": [
       "malicious",
       "suspicious",

@@ -120,7 +120,7 @@ class ReasoningEvaluator:
 
     def _evaluate_analyst_result(self, hunt_text, analyst_text, evidence_summary, graph_context):
         seed_ttps = self._extract_ttps(hunt_text)
-        analyst_ttps = self._extract_ttps(analyst_text)
+        analyst_ttps = self._extract_promoted_analyst_ttps(analyst_text)
         graph_rule = self._analyst_graph_rule_score(seed_ttps, analyst_ttps, graph_context)
         rule = {
             **graph_rule,
@@ -259,7 +259,7 @@ class ReasoningEvaluator:
         }
 
     def _final_report_rule_score(self, hunt_text, analyst_text, final_text):
-        analyst_ttps = set(self._extract_ttps(analyst_text))
+        analyst_ttps = set(self._extract_promoted_analyst_ttps(analyst_text))
         final_ttps = set(self._extract_ttps(final_text))
         hunt_iocs = self._extract_ioc_set(hunt_text)
         final_iocs = self._extract_ioc_set(final_text)
@@ -369,6 +369,20 @@ class ReasoningEvaluator:
 
     def _extract_ttps(self, text):
         return sorted({match.upper() for match in _TTP_PATTERN.findall(str(text or ""))})
+
+    def _extract_promoted_analyst_ttps(self, analyst_text):
+        """Extract asserted/promoted TTPs from Analyst output while ignoring Reject/Weak checklist rows."""
+        raw_text = str(analyst_text or "")
+        reject_row_pattern = re.compile(
+            r"(?i)(?:^\s*\|[^\n]*\|\s*\*{0,2}(?:reject|rejected|weak)\*{0,2}\s*\||"
+            r"\bdecision\s*[:=]\s*\*{0,2}(?:reject|rejected|weak)\b)"
+        )
+        kept_lines = [
+            line for line in raw_text.splitlines()
+            if not reject_row_pattern.search(line)
+        ]
+        filtered = self._extract_ttps("\n".join(kept_lines))
+        return filtered if filtered else self._extract_ttps(raw_text)
 
     def _extract_ioc_set(self, text):
         value = str(text or "").lower()

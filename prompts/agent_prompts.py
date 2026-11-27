@@ -342,7 +342,14 @@ def build_reporter_prompt(analysis_content, evidence_context=None, entity_contex
             "Use this curated set as the source of truth for Section 7 (Indicators of Compromise table), "
             "while also retaining `cmd.exe` as a confirmed Process IOC if it appears prior to or initiates the identified attack kill-chain. "
             "Do not add other contextual benign utilities, private IPs, user accounts, or generic system processes to Section 7. "
-            "After Section 7, always append Section 8 (`## 8. Appendix: Benchmark Expected Artifacts Summary`) summarizing only the core scenario-level `proc`, `file`, and `net` artifacts (excluding hashes and transient policy-test scripts such as `__psscriptpolicytest_*.ps1`):\n"
+            "After Section 7 (which preserves the full curated IOC and hash inventory for audit), always append "
+            "Section 8 (`## 8. Appendix: Benchmark Expected Artifacts Summary`) distilling ONLY the headline "
+            "scenario-level `proc:` (typically 2–4 core shells/standalone attack tools, retaining `cmd.exe` when at "
+            "kill-chain inception and excluding helper OS utilities like `csc.exe`/`xcopy.exe`/`net1.exe` and monitoring "
+            "agents like `wazuh-agent.exe`/`splunkd.exe`), `file:` (final target payloads/dumps/staging roots only, "
+            "excluding hashes, system/copied DLLs, `%TEMP%` random-named `csc.exe` DLLs, and harness scripts like "
+            "`Emulate-Administrator-Tasks.ps1`/`__psscriptpolicytest_*.ps1`), and `net:` (excluding public hosting/DNS "
+            "like `github.com`, `microsoft.com`, `8.8.8.8`):\n"
             f"{entity_context}\n"
         )
 

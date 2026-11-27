@@ -30,6 +30,12 @@ class TTPRelationsGraph:
             "system", "systems", "data", "information", "network", "activity",
             "behavior", "observed", "evidence", "task", "verified", "supported",
             "partially", "finding", "findings", "summary", "event", "events",
+            # Pure telemetry/report schema meta-words (safe from blinding security semantics)
+            "guid", "processguid", "parentprocessguid", "logonguid", "logonid",
+            "eventid", "eventrecordid", "utctime", "timestamp", "cmdline",
+            "verdict", "rationale", "confidence", "high", "medium", "low",
+            "attacker", "benign", "suspicious", "malicious", "unknown",
+            "confirmed", "inferred", "exe", "txt",
         }
         self.thresholds = dict(graph_config.get("thresholds", {}))
         self.weights = dict(graph_config.get("weights", {}))
@@ -84,7 +90,13 @@ class TTPRelationsGraph:
                 "one dominant sub-technique per family. When a primary technique is confirmed, promote all sibling or child "
                 "sub-techniques (`parent_to_subtechnique`, `sibling_subtechnique`, and dynamic MITRE corpus hypotheses) that "
                 "have corroborating artifact, path, process, DLL, script, or command-line indicators in the evidence "
-                "(assigning Medium confidence when corroborated by contextual artifacts rather than discarding them as Weak)."
+                "(assigning Medium confidence when corroborated by contextual artifacts rather than discarding them as Weak). "
+                "3) Mechanical Prerequisite Subsumption & Sub-technique Boundary Precision: Do not overclaim separate "
+                "Persistence/Service/Account TTPs for low-level mechanical setup steps whose sole purpose in the same "
+                "command chain is to trigger another primary technique (e.g., setting a non-Run-Key environment variable "
+                "is not T1547.001; starting an existing OS service to load a hijacked System32 DLL is part of T1574.001, "
+                "not T1543.003; `net localgroup` is T1069.001, not T1087.001), and verify exact sub-technique boundaries "
+                "(e.g., T1574.001 System32 DLL search-order hijacking vs. T1574.002 side-loading)."
             ),
             "source": str(self.dataset_path),
             "seed_ttps": seeds,
@@ -258,7 +270,7 @@ class TTPRelationsGraph:
                 "source": "dynamic_mitre_family_expansion",
             })
 
-        # 3. Dynamic Whole-Corpus MITRE Sub-technique Retrieval (Scenario-agnostic IDF + code/name matching)
+        # 3. Dynamic Whole-Corpus MITRE Sub-technique Retrieval (Scenario-agnostic IDF + Peak-IDF Concept Anchor)
         corpus_candidates = []
         for candidate_id, candidate in self.techniques.items():
             if candidate_id in seen or candidate_id in seed_ttps:
@@ -269,6 +281,7 @@ class TTPRelationsGraph:
             alignment = self._score_evidence_alignment(candidate, evidence_tokens, lowered_text)
             if (
                 alignment["raw_score"] >= 6.2
+                and alignment["anchor_hit"]
                 and (alignment["name_hits"] or alignment["code_hits"])
                 and len(alignment["matched_terms"]) >= 2
             ):
@@ -406,22 +419,26 @@ class TTPRelationsGraph:
             return {
                 "raw_score": 0.0,
                 "bonus": 0.0,
+                "anchor_hit": False,
                 "name_hits": [],
                 "code_hits": [],
                 "matched_terms": [],
             }
 
+        clean_evidence_tokens = {
+            t for t in evidence_tokens if not _TTP_PATTERN.fullmatch(t)
+        }
         name_hits = sorted(
-            (t for t in (candidate["name_tokens"] & evidence_tokens) if self.token_idf.get(t, 0.0) >= 1.25),
+            (t for t in (candidate["name_tokens"] & clean_evidence_tokens) if self.token_idf.get(t, 0.0) >= 1.25),
             key=lambda t: (-self.token_idf.get(t, 0.0), t),
         )
         code_hits = sorted(
-            (t for t in (candidate["code_tokens"] & evidence_tokens) if self.token_idf.get(t, 0.0) >= 1.45),
+            (t for t in (candidate["code_tokens"] & clean_evidence_tokens) if self.token_idf.get(t, 0.0) >= 1.45),
             key=lambda t: (-self.token_idf.get(t, 0.0), t),
         )
         desc_pool = candidate["tokens"] - candidate["name_tokens"] - candidate["code_tokens"]
         desc_hits = sorted(
-            (t for t in (desc_pool & evidence_tokens) if self.token_idf.get(t, 0.0) >= 2.05),
+            (t for t in (desc_pool & clean_evidence_tokens) if self.token_idf.get(t, 0.0) >= 2.05),
             key=lambda t: (-self.token_idf.get(t, 0.0), t),
         )
 
@@ -430,6 +447,21 @@ class TTPRelationsGraph:
             2.8
             if len(name_phrase) >= 5 and lowered_evidence and name_phrase in lowered_evidence
             else 0.0
+        )
+
+        # Peak-IDF Concept Anchor: check whether the most discriminative concept token in the technique's
+        # title (or a high-IDF MITRE code token) is present, preventing false unseeded matches on generic nouns.
+        peak_name_tokens = set()
+        if candidate["name_tokens"]:
+            max_name_idf = max(self.token_idf.get(t, 0.0) for t in candidate["name_tokens"])
+            peak_name_tokens = {
+                t for t in candidate["name_tokens"]
+                if self.token_idf.get(t, 0.0) >= (max_name_idf - 0.35)
+            }
+        anchor_hit = bool(
+            (peak_name_tokens & clean_evidence_tokens)
+            or any(self.token_idf.get(t, 0.0) >= 2.8 for t in code_hits)
+            or phrase_bonus > 0
         )
 
         name_score = sum(self.token_idf.get(t, 1.5) for t in name_hits[:4]) * 1.55 + phrase_bonus
@@ -442,6 +474,7 @@ class TTPRelationsGraph:
         return {
             "raw_score": round(raw_score, 4),
             "bonus": round(bonus, 4),
+            "anchor_hit": anchor_hit,
             "name_hits": name_hits,
             "code_hits": code_hits,
             "matched_terms": matched_terms,

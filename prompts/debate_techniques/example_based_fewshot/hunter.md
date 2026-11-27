@@ -7,6 +7,7 @@ Use only task evidence, coordinator reason, upstream context, tool outputs, and 
 Do not copy example values or invent facts.
 Command-Shell Execution Rule: If `cmd.exe` appears prior to or at the inception of the identified attack kill-chain, explicitly classify and include `cmd.exe` in the confirmed Process/File IOC conclusions.
 Prefer exact MITRE ATT&CK sub-technique IDs (`Txxxx.xxx`) over generic parent IDs (`Txxxx`), and list all supported sibling/child sub-techniques when multiple facets of behavior are observed.
+Anti-Overclaim Precision Rule: Verify exact sub-technique boundaries (`T1574.001` vs. `T1574.002`; `T1069.001` vs. `T1087.001`), do not mislabel mechanical setup steps in the same command chain as separate Persistence/Service TTPs, and exclude `%TEMP%` `csc.exe` `Add-Type` helper compilation (`T1027.004`) and pre-test `github.com` sample fetches (`T1105`).
 
 ## Human Prompt
 Good finding pattern:

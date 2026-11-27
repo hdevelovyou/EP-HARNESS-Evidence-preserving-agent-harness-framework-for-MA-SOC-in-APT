@@ -74,6 +74,18 @@ class SOCEvaluator:
             re.IGNORECASE,
         )
         self._file_suffix_set = set(exts)
+        self._known_contextual_domains = {
+            str(d).strip().lower() for d in curator_cfg.get("known_contextual_domains", []) if d
+        }
+        self._contextual_domain_suffixes = tuple(
+            str(s).strip().lower() for s in curator_cfg.get("contextual_domain_suffixes", []) if s
+        )
+        self._contextual_ip_prefixes = tuple(
+            str(rule.get("ip_prefix", "")).strip()
+            for rule in curator_cfg.get("contextual_ip_rules", [])
+            if isinstance(rule, dict) and str(rule.get("ip_prefix", "")).strip()
+            and not str(rule.get("when_text_contains", "")).strip()
+        )
 
     @property
     def llm(self):
@@ -120,7 +132,13 @@ class SOCEvaluator:
         }
 
         ip_pattern = r"\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b"
-        entities["ips"] = sorted(set(re.findall(ip_pattern, normalized_text)))
+        raw_ips = set(re.findall(ip_pattern, normalized_text))
+        if source_type in {"report_appendix", "curated_iocs"} and self._contextual_ip_prefixes:
+            raw_ips = {
+                ip for ip in raw_ips
+                if not any(ip.startswith(prefix) for prefix in self._contextual_ip_prefixes)
+            }
+        entities["ips"] = sorted(raw_ips)
 
         tech_pattern = r"\bT\d{4}(?:\.\d{3})?\b"
         entities["techniques"] = sorted(set(re.findall(tech_pattern, normalized_text)))
@@ -137,9 +155,15 @@ class SOCEvaluator:
 
         found_domains = set()
         for domain in self._domain_pattern.findall(normalized_text):
-            suffix = domain.rsplit(".", 1)[-1].lower() if "." in domain else ""
+            domain_lower = domain.lower()
+            suffix = domain_lower.rsplit(".", 1)[-1] if "." in domain_lower else ""
             if suffix in self._file_suffix_set:
                 continue
+            if source_type in {"report_appendix", "curated_iocs"}:
+                if domain_lower in self._known_contextual_domains:
+                    continue
+                if self._contextual_domain_suffixes and domain_lower.endswith(self._contextual_domain_suffixes):
+                    continue
             found_domains.add(domain)
         entities["hosts"] = sorted(found_domains)
 

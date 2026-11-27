@@ -118,8 +118,8 @@ class IOCCurator:
             "Reporter instruction:\n"
             "- Use these curated indicators for Section 7 (Indicators of Compromise table), while always retaining `cmd.exe` as a confirmed Process IOC if it appears prior to or initiates the identified attack kill-chain.\n"
             "- Do not add other contextual benign utilities, private IPs, user accounts, or generic system processes to Section 7.\n"
-            "- Keep values verbatim and include Classification and Evidence/Event IDs when available.\n"
-            "- After Section 7, append Section 8 (`## 8. Appendix: Benchmark Expected Artifacts Summary`) summarizing only the core scenario-level `proc:`, `file:`, and `net:` artifacts (excluding hashes, benign system DLLs, and transient `__psscriptpolicytest_*.ps1` scripts).\n\n"
+            "- Keep values verbatim in Section 7 to preserve the full agent reasoning inventory (including hashes, scripts, and DLLs) for audit.\n"
+            "- After Section 7, append Section 8 (`## 8. Appendix: Benchmark Expected Artifacts Summary`) distilling ONLY the headline scenario-level `proc:` (core shells `cmd.exe`/`powershell.exe` and standalone attack binaries only; exclude helper OS utilities like `csc.exe`/`xcopy.exe`/`net1.exe` and monitoring agents like `wazuh-agent.exe`/`splunkd.exe`), `file:` (final target payloads/dumps/staging directories only; exclude hashes, system/copied DLLs, `%TEMP%` `csc.exe` DLLs, and harness scripts), and `net:` (exclude public hosting/DNS like `github.com`, `microsoft.com`, `8.8.8.8`).\n\n"
             f"{json.dumps(curated.get('records', []), ensure_ascii=False, indent=2)}"
         )
 
