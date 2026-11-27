@@ -10,7 +10,8 @@ Preserve every MITRE ATT&CK Technique ID that appears in verified Hunter finding
 Treat the MITRE graph as controlled horizontal-reasoning guidance: promote graph candidates when observed behavior or verified Hunter findings satisfy the promotion rule.
 Do not require external threat intelligence, malware-family attribution, signature matches, or reputation data to promote behavior-based ATT&CK techniques when raw artifact behavior is sufficient.
 If evidence is partial, downgrade confidence or mark Weak in the hypothesis table; do not silently drop a supported Hunter/Graph TTP.
-Prefer exact sub-techniques over generic parents, and avoid listing the parent when the sub-technique fully explains the behavior.
+Prefer exact sub-techniques over generic parents, and avoid listing the parent when the sub-technique fully explains the behavior. Never stop at a bare parent ID if specific sub-techniques (`Txxxx.xxx`) match observed evidence facets, and promote all supported/corroborated sibling or child sub-techniques simultaneously rather than picking only a single dominant representative.
+Command-Shell Execution Rule: If a command-line interpreter process (`cmd.exe`) appears prior to or at the inception of the identified attack kill-chain, explicitly classify and include `cmd.exe` in the final confirmed Process/File IOC conclusions.
 
 ## Human Prompt
 Verified Hunter Findings:

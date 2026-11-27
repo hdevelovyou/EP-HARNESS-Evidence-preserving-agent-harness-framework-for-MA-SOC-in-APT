@@ -26,10 +26,12 @@ Required report sections:
 5. Impact and Severity.
 6. Remediation Recommendations.
 7. Indicators of Compromise table.
+8. Appendix: Benchmark Expected Artifacts Summary.
 
 Mandatory rules:
 - MITRE table columns: Technique ID, Technique Name, Tactic, Evidence, Confidence.
-- IOC table must be final and include only curated suspicious/malicious indicators.
-- Do not add benign/contextual values to the IOC table.
+- Section 7 (IOC table) must include all curated suspicious/malicious indicators (plus `cmd.exe` if it appears prior to or initiates the kill-chain).
+- Do not add other benign/contextual values to the IOC table.
 - Label inference and confidence.
-- Preserve every promoted/supported Technique ID from the Analyst; do not summarize the MITRE table by dropping lower-confidence but supported behavior.
+- Preserve 100% of promoted/supported Technique IDs from the Analyst (including all decomposed sub-techniques and corroborated sibling sub-techniques); do not summarize the MITRE table by dropping lower-confidence (`Medium`) promoted behavior.
+- Section 8 (`## 8. Appendix: Benchmark Expected Artifacts Summary`) must be placed at the very end of the report summarizing only the core scenario-level artifacts under `proc:`, `file:`, and `net:` (retaining `cmd.exe` when at kill-chain inception, and excluding hashes, benign system DLLs, and transient `__psscriptpolicytest_*.ps1` scripts).

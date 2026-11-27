@@ -1,6 +1,6 @@
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
-from langchain.tools import tool
+from langchain_core.tools import tool
 from agents.llm_config import create_agent_llm
 from src.domain_pack import load_domain_pack
 from src.retriever import Retriever

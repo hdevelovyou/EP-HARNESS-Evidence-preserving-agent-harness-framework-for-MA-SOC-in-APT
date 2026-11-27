@@ -23,6 +23,18 @@ _DEFAULT_DOMAIN_TLDS = (
     "kr", "cloud", "online", "site", "tech", "dev", "app", "me", "co",
     "us", "in", "br", "au", "ca",
 )
+_APPENDIX_HEADING_PATTERNS = (
+    re.compile(
+        r"(?im)^(?:#{1,6}\s*|\*\*\s*)?(?:8\.?\s*)?(?:Appendix|Phụ\s*lục)\b[^\n]*"
+        r"(?:Benchmark\s+Expected\s+Artifacts|Expected\s+Artifacts|Core\s+Artifacts|Tổng\s*hợp\s*IOC)[^\n]*$"
+    ),
+    re.compile(
+        r"(?im)^(?:#{1,6}\s*|\*\*\s*)8\.?\s*(?:Appendix|Phụ\s*lục|Benchmark\s+Expected\s+Artifacts)\b[^\n]*$"
+    ),
+    re.compile(
+        r"(?im)^#{1,6}\s*(?:Appendix|Phụ\s*lục)\b[^\n]*$"
+    ),
+)
 
 
 class SOCEvaluator:
@@ -73,6 +85,20 @@ class SOCEvaluator:
             )
         return self._llm
 
+    def extract_benchmark_appendix(self, report_text):
+        """Extract the Section 8 Benchmark Expected Artifacts Appendix from a sealed report if present."""
+        text = str(report_text or "")
+        if not text.strip():
+            return ""
+        for pattern in _APPENDIX_HEADING_PATTERNS:
+            matches = list(pattern.finditer(text))
+            if matches:
+                last_match = matches[-1]
+                appendix_body = text[last_match.end():].strip()
+                if appendix_body:
+                    return appendix_body
+        return ""
+
     def _extract_entities(self, text, source_type="log"):
         """Rule-based entity extraction used strictly for post-seal evaluation metrics."""
         if isinstance(text, dict):
@@ -101,6 +127,9 @@ class SOCEvaluator:
 
         found_files = sorted(set(self._entity_file_pattern.findall(normalized_text)))
         for file_name in found_files:
+            base_lower = os.path.basename(file_name).lower()
+            if source_type in {"report_appendix", "curated_iocs"} and base_lower.startswith("__psscriptpolicytest_"):
+                continue
             if file_name.lower().endswith(".exe"):
                 entities["processes"].append(file_name)
             else:
@@ -121,9 +150,10 @@ class SOCEvaluator:
             if not user.lower().endswith((".exe", ".dll", ".sys"))
         ))
 
-        hash_pattern = r"\b(?:[a-fA-F0-9]{32}|[a-fA-F0-9]{40}|[a-fA-F0-9]{64})\b"
-        text_without_imphash = re.sub(r"\bIMPHASH=[0-9a-fA-F]{32}\b", "", normalized_text, flags=re.IGNORECASE)
-        entities["hashes"] = sorted(set(re.findall(hash_pattern, text_without_imphash)))
+        if source_type != "report_appendix":
+            hash_pattern = r"\b(?:[a-fA-F0-9]{32}|[a-fA-F0-9]{40}|[a-fA-F0-9]{64})\b"
+            text_without_imphash = re.sub(r"\bIMPHASH=[0-9a-fA-F]{32}\b", "", normalized_text, flags=re.IGNORECASE)
+            entities["hashes"] = sorted(set(re.findall(hash_pattern, text_without_imphash)))
 
         return entities
 

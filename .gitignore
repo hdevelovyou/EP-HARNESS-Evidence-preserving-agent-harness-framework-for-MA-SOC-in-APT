@@ -34,3 +34,6 @@ unit_tests.py
 /extractor.py
 /Final_Report
 /ep_documents/
+
+# Local scripts
+run_s23_deepseek_b1_rerun.ps1

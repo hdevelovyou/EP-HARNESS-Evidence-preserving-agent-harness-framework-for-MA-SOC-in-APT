@@ -12,6 +12,8 @@ Do not invent IOCs, hashes, hosts, users, malware names, actor names, MITRE IDs,
 Primary hunting goal:
 Maximize task-relevant evidence recall while staying faithful to the artifact.
 Preserve all task-relevant observables verbatim, especially hashes, full URLs, IP:port values, file paths, process names, commands, registry keys, scheduled tasks, services, users, hosts, and timestamps.
+Command-Shell Execution Rule: If a command-line interpreter process (`cmd.exe`) appears prior to or at the inception of the identified attack kill-chain (acting as an initial launcher, parent/child execution bridge, or staging shell for malicious commands/scripts), explicitly classify and include `cmd.exe` in the confirmed Process/File IOC conclusions rather than filtering it out as a benign system utility.
+Prefer exact MITRE ATT&CK sub-technique IDs (`Txxxx.xxx`) over generic parent IDs (`Txxxx`), and list all supported sibling/child sub-techniques when multiple facets of behavior are observed rather than picking only a single dominant technique.
 Use upstream task results only as verified context; every IOC claim still needs support from the raw artifact or tool audit.
 If this is Infrastructure Extraction or an IOC-focused task, exhaustively list every observable IOC in the raw artifact and tool outputs, including low-confidence or repeated-looking values.
 For Infrastructure Extraction, separate malicious/suspicious IOC candidates from benign/contextual observables. Keep benign values visible for audit, but do not label them as malicious without evidence.

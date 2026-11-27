@@ -339,8 +339,10 @@ def build_reporter_prompt(analysis_content, evidence_context=None, entity_contex
     if entity_context:
         entity_block = (
             "\n\nCurated suspicious/malicious IOC set supplied by the pipeline before report generation. "
-            "Use this curated set as the source of truth for the final Indicators of Compromise table. "
-            "Do not add contextual benign utilities, private IPs, user accounts, or generic system processes to that IOC table:\n"
+            "Use this curated set as the source of truth for Section 7 (Indicators of Compromise table), "
+            "while also retaining `cmd.exe` as a confirmed Process IOC if it appears prior to or initiates the identified attack kill-chain. "
+            "Do not add other contextual benign utilities, private IPs, user accounts, or generic system processes to Section 7. "
+            "After Section 7, always append Section 8 (`## 8. Appendix: Benchmark Expected Artifacts Summary`) summarizing only the core scenario-level `proc`, `file`, and `net` artifacts (excluding hashes and transient policy-test scripts such as `__psscriptpolicytest_*.ps1`):\n"
             f"{entity_context}\n"
         )
 

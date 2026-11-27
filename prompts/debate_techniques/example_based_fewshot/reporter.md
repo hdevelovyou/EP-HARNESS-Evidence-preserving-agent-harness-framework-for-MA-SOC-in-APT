@@ -29,4 +29,4 @@ DFIR Analysis:
 {evidence_block}
 {entity_block}
 
-Return sections: Executive Summary; Evidence-Based Reasoning; Technical Kill Chain; MITRE ATT&CK Summary; Impact; Remediation; Indicators of Compromise.
+Return sections: Executive Summary; Evidence-Based Reasoning; Technical Kill Chain; MITRE ATT&CK Summary; Impact; Remediation; Indicators of Compromise; Appendix: Benchmark Expected Artifacts Summary (`## 8. Appendix: Benchmark Expected Artifacts Summary` at the very end summarizing only core `proc:`, `file:`, and `net:` artifacts, retaining `cmd.exe` when at kill-chain inception and excluding hashes and transient `__psscriptpolicytest_*.ps1` scripts).

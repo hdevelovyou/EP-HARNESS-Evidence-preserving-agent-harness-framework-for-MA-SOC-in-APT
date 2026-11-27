@@ -1,0 +1,33 @@
+{
+  "name": "deepseek_S23_trial",
+  "created": "2026-11-16T19:57:00",
+  "runs": [
+    {
+      "config": "B1_structured_capsule",
+      "scenario": "S23",
+      "repeat": 1,
+      "run_name": "deepseek_S23_trial_B1_structured_capsule_S23_r1",
+      "env": {
+        "ENABLE_CONTRACT_GATE": "1",
+        "CONTRACT_GATE_MODE": "shadow",
+        "ENABLE_CITED_CLAIMS": "1",
+        "ENABLE_EVIDENCE_CARDS": "0",
+        "ENABLE_SEMANTIC_VERIFIER": "0",
+        "POLICY_MODE": "fixed",
+        "ENABLE_OUTPUT_GUARDRAIL": "0",
+        "MASOC_MAX_RETRIES": "1",
+        "POLICY_TASK_RETRIES": "1",
+        "MASK_SIMULATION_MARKERS": "1",
+        "COLLABORATION_STRATEGY": "hierarchical"
+      },
+      "command": [
+        "C:\\Users\\hieu\\AppData\\Local\\Programs\\Python\\Python38\\python.exe",
+        "main.py",
+        "--scenario",
+        "S23",
+        "--run-name",
+        "deepseek_S23_trial_B1_structured_capsule_S23_r1"
+      ]
+    }
+  ]
+}

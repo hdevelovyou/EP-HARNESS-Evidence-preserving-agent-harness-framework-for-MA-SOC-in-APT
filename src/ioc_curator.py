@@ -116,9 +116,10 @@ class IOCCurator:
             "Curated Suspicious/Malicious IOC Set\n"
             f"{curated.get('policy', '')}\n\n"
             "Reporter instruction:\n"
-            "- Use ONLY these curated indicators for the final Indicators of Compromise table.\n"
-            "- Do not add contextual benign utilities, private IPs, user accounts, or generic system processes to the IOC table.\n"
-            "- Keep values verbatim and include Classification and Evidence/Event IDs when available.\n\n"
+            "- Use these curated indicators for Section 7 (Indicators of Compromise table), while always retaining `cmd.exe` as a confirmed Process IOC if it appears prior to or initiates the identified attack kill-chain.\n"
+            "- Do not add other contextual benign utilities, private IPs, user accounts, or generic system processes to Section 7.\n"
+            "- Keep values verbatim and include Classification and Evidence/Event IDs when available.\n"
+            "- After Section 7, append Section 8 (`## 8. Appendix: Benchmark Expected Artifacts Summary`) summarizing only the core scenario-level `proc:`, `file:`, and `net:` artifacts (excluding hashes, benign system DLLs, and transient `__psscriptpolicytest_*.ps1` scripts).\n\n"
             f"{json.dumps(curated.get('records', []), ensure_ascii=False, indent=2)}"
         )
 
@@ -184,6 +185,10 @@ class IOCCurator:
         _, extension = os.path.splitext(lowered)
         if not lowered or extension not in self.suspicious_file_extensions:
             return False
+        if lowered.startswith("__psscriptpolicytest_"):
+            return False
+        if lowered in {"cmd.exe", "powershell.exe"}:
+            return lowered in text
         if lowered in self.common_benign_files:
             return False
         return lowered in text

@@ -6,6 +6,8 @@ Reason internally about evidence, tools, contradictions, missing data, and likel
 Do not reveal private chain-of-thought.
 Use only current task evidence, coordinator reason, verified upstream context, mandatory tool outputs, and feedback.
 Every final claim must be evidence-grounded or explicitly labeled inference.
+Command-Shell Execution Rule: If `cmd.exe` appears prior to or at the inception of the identified attack kill-chain, explicitly classify and include `cmd.exe` in the confirmed Process/File IOC conclusions.
+Prefer exact MITRE ATT&CK sub-technique IDs (`Txxxx.xxx`) over generic parent IDs (`Txxxx`), and list all supported sibling/child sub-techniques when multiple facets of behavior are observed.
 
 ## Human Prompt
 Task: {task_desc}

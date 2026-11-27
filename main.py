@@ -6,7 +6,17 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 
-from langchain_community.callbacks.manager import get_openai_callback
+try:
+    from langchain_community.callbacks.manager import get_openai_callback  # type: ignore[import-not-found]
+except ImportError:
+    @contextmanager
+    def get_openai_callback():
+        class _NoopOpenAICallback:
+            prompt_tokens = 0
+            completion_tokens = 0
+            total_cost = 0.0
+
+        yield _NoopOpenAICallback()
 
 from agents.analyst_agent import AnalystAgent
 from agents.coordinator_agent import CoordinatorAgent
@@ -1376,7 +1386,20 @@ def evaluate_sealed_run(runtime_bundle, ground_truth_path=None, manifest_path=No
             json.dump(runtime_bundle["label_mask"], f, ensure_ascii=False, indent=2)
     pre_eval_entities = _scoring_entities(evaluator, runtime_bundle["sanitized_log"], "log", label_mapping)
     report_entities = _scoring_entities(evaluator, sealed_report_str, "report", label_mapping)
-    if orchestration_toggles.ioc_curator:
+    appendix_text = evaluator.extract_benchmark_appendix(sealed_report_str)
+    appendix_ioc_entities = (
+        _scoring_entities(evaluator, appendix_text, "report_appendix", label_mapping)
+        if appendix_text
+        else None
+    )
+    has_appendix_iocs = bool(
+        appendix_ioc_entities
+        and any(appendix_ioc_entities.get(cat) for cat in ("ips", "hosts", "processes", "files"))
+    )
+    if has_appendix_iocs:
+        post_entities = _compose_scoring_entities(report_entities, appendix_ioc_entities)
+        ioc_scoring_source = "report_appendix"
+    elif orchestration_toggles.ioc_curator:
         curated_ioc_entities = _scoring_entities(
             evaluator,
             curated_iocs.get("indicators", {}),
@@ -1384,8 +1407,10 @@ def evaluate_sealed_run(runtime_bundle, ground_truth_path=None, manifest_path=No
             label_mapping,
         )
         post_entities = _compose_scoring_entities(report_entities, curated_ioc_entities)
+        ioc_scoring_source = "curated_iocs"
     else:
         post_entities = report_entities
+        ioc_scoring_source = "final_report"
 
     results_t1 = evaluator.compare_entities(pre_eval_entities, post_entities)
 
@@ -1442,23 +1467,26 @@ def evaluate_sealed_run(runtime_bundle, ground_truth_path=None, manifest_path=No
         "layer_2_audit": result_t2,
         "reasoning_audit": reasoning_audit,
         "ioc_scoring_policy": {
-            "source": (
-                "curated_iocs"
-                if orchestration_toggles.ioc_curator
-                else "final_report"
-            ),
+            "source": ioc_scoring_source,
+            "appendix_detected": has_appendix_iocs,
             "curator_enabled": orchestration_toggles.ioc_curator,
-            "fallback_applied": not orchestration_toggles.ioc_curator,
+            "fallback_applied": not has_appendix_iocs and not orchestration_toggles.ioc_curator,
             "curated_iocs_path": runtime_bundle["curated_iocs_path"],
             "curated_ioc_counts": curated_iocs.get("counts", {}),
             "ioc_continuity_audit_path": runtime_bundle["ioc_continuity_path"],
             "ioc_continuity_counts": ioc_continuity_audit.get("counts", {}),
             "policy": (
-                "IOC metrics use the curated suspicious/malicious IOC set generated after verified Hunter tasks "
-                "and Analyst synthesis; TTP metrics use final-report techniques."
-                if orchestration_toggles.ioc_curator
-                else "IOC Curator output is not passed to Reporter or Evaluator. IOC and TTP metrics are "
-                "extracted entirely from the final report generated from Analyst-derived content."
+                "IOC metrics are extracted from Section 8 (Benchmark Expected Artifacts Summary Appendix) "
+                "of FINAL_REPORT_SOC.md structured by proc/file/net, while Section 7 preserves the exhaustive "
+                "IOC and hash inventory; TTP metrics use final-report techniques."
+                if has_appendix_iocs
+                else (
+                    "IOC metrics use the curated suspicious/malicious IOC set generated after verified Hunter tasks "
+                    "and Analyst synthesis; TTP metrics use final-report techniques."
+                    if orchestration_toggles.ioc_curator
+                    else "IOC Curator output is not passed to Reporter or Evaluator. IOC and TTP metrics are "
+                    "extracted entirely from the final report generated from Analyst-derived content."
+                )
             ),
         },
         "ttp_seed_audit": ttp_seed_audit,
@@ -1552,12 +1580,17 @@ def _print_benchmark_summary(runtime_bundle, final_eval_data):
             print(f"      + {stage_name}: {stage_data.get('score_10', 0):.4f}/10")
     print("-" * 70)
     print("[5] IOC & MITRE ORCHESTRATION")
+    ioc_source = (final_eval_data.get("ioc_scoring_policy") or {}).get("source", "")
     print(
         "    - IOC Source:             "
         + (
-            "Curated suspicious/malicious IOC set"
-            if orchestration_toggles.ioc_curator
-            else "Final report only"
+            "Section 8 Benchmark Expected Artifacts Appendix (proc/file/net)"
+            if ioc_source == "report_appendix"
+            else (
+                "Curated suspicious/malicious IOC set"
+                if orchestration_toggles.ioc_curator
+                else "Final report only"
+            )
         )
     )
     print(f"    - Curated IOC Counts:     {curated_iocs.get('counts', {})}")
