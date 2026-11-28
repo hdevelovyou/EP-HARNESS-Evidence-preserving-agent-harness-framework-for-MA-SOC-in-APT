@@ -113,7 +113,7 @@ Invariants:
 | C1 | `schema_version`, format of `capsule_id`/`claim_id`/references, duplicate `claim_id`, `derivation` matches the number of parent claims, `attempt`/`supersedes`, drop reasons, a claim both used and dropped | REJECTED |
 | C3 | Parent claims exist **and** belong to a capsule in `parent_capsules`; parent capsules ACCEPTED; valid retry chain | REJECTED |
 | R1 | Anchoring by level (section 3) | RETRY_REQUIRED |
-| R3 *(proposed)* | Every observable occurs (case-insensitive) in a cited event or in a parent claim | RETRY_REQUIRED |
+| R3 *(proposed)* | Every observable occurs in a cited event or in a parent claim, compared in a canonical form (`gate.anchor_form`: case, HTML entities, escape backslashes, doubled backslashes, quotes and spacing ignored) | RETRY_REQUIRED |
 | R4 *(proposed)* | No level escalation (section 4) | RETRY_REQUIRED |
 
 C2, C4 and R2 are unchanged from v0.1. R3 is **lexical anchoring**: it shows the value really occurs in the evidence,
