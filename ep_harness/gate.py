@@ -30,6 +30,8 @@ not by this gate.
 
 from __future__ import annotations
 
+import html
+import re
 from dataclasses import dataclass, field
 
 from .capsule import (
@@ -53,6 +55,30 @@ from .ledger import EvidenceLedger
 
 HARD = {"C1", "C2", "C3"}
 SOFT = {"C4", "R1", "R2", "R3", "R4"}
+
+_ESCAPED_QUOTE = re.compile(r"\\+([\"'])")
+_BACKSLASH_RUN = re.compile(r"\\{2,}")
+_QUOTES = re.compile(r"[\"'`]")
+_SPACES = re.compile(r"\s+")
+
+
+def anchor_form(text) -> str:
+    r"""Canonical form for lexical anchoring (R3): the same value, whatever its encoding.
+
+    Telemetry keeps JSON and shell escaping that a model does not reproduce: a command
+    line is stored as ``net  localgroup \"Administrators\"`` (escaped quotes, doubled
+    spaces, ``&amp;``) and a path as ``C:\\inetpub``, while the claim names
+    ``net localgroup "Administrators"`` and ``C:\inetpub``. Both sides are reduced to one
+    form: HTML entities decoded, defanged dots restored, escape backslashes before quotes
+    dropped, backslash runs collapsed, quotes removed, whitespace collapsed, lower-cased.
+    Letters, digits, path separators and switches are kept, so a value that is not in
+    the event still fails.
+    """
+    value = html.unescape(str(text)).lower().replace("[.]", ".").replace("[:]", ":")
+    value = _ESCAPED_QUOTE.sub(r"\1", value)
+    value = _BACKSLASH_RUN.sub(r"\\", value)
+    value = _QUOTES.sub("", value)
+    return _SPACES.sub(" ", value).strip()
 
 
 @dataclass
@@ -307,19 +333,20 @@ class ContractGate:
         """Each observable must occur in a cited event or a parent claim.
 
         This is lexical anchoring: it shows the value was really seen, not
-        that the claim about it is true.
+        that the claim about it is true. Both sides are compared in
+        ``anchor_form``, so escaping and spacing differences do not count.
         """
         out = []
         for index, claim in enumerate(capsule.claims):
             if not claim.observables:
                 continue
-            haystacks = [self.ledger.event_text(e) for e in claim.event_ids if self.ledger.has_event(e)]
+            haystacks = [anchor_form(self.ledger.event_text(e)) for e in claim.event_ids if self.ledger.has_event(e)]
             for ref in claim.parent_claims:
                 parent = self._parent_claim(capsule, ref)
                 if parent is not None:
-                    haystacks.append("\n".join((parent.text, *parent.observables)).lower())
+                    haystacks.append(anchor_form("\n".join((parent.text, *parent.observables))))
             for observable in claim.observables:
-                needle = str(observable).strip().lower()
+                needle = anchor_form(observable)
                 if needle and not any(needle in h for h in haystacks):
                     out.append(
                         Violation("R3", "observable_not_in_evidence", f"{observable!r} not in cited evidence", index)

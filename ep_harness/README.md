@@ -59,7 +59,7 @@ Experiments: `python -m ep_harness.experiments plan`; see `docs/ep_harness/exper
 | C4 tools | task's mandatory tools have successful artifacts | RETRY_REQUIRED |
 | R1 anchoring | OBSERVED cites events; INFERRED cites events or parent claims | RETRY_REQUIRED |
 | R2 level | claim level allowed on edge (REPORT forbids HYPOTHESIS) | RETRY_REQUIRED |
-| R3 observables | declared observables occur in cited events or parent claims | RETRY_REQUIRED |
+| R3 observables | declared observables occur in cited events or parent claims (compared in `anchor_form`: escapes, quotes, spacing, case and HTML entities ignored) | RETRY_REQUIRED |
 | R4 escalation | no level above parent claims without own events; CARRIED never escalates | RETRY_REQUIRED |
 
 The gate never judges whether evidence semantically supports a claim (`semantic_check: not_performed`).
