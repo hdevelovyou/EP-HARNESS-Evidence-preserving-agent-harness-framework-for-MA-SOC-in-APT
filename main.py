@@ -1385,6 +1385,7 @@ def evaluate_sealed_run(runtime_bundle, ground_truth_path=None, manifest_path=No
         with open(os.path.join(run_dir, "label_mask.json"), "w", encoding="utf-8") as f:
             json.dump(runtime_bundle["label_mask"], f, ensure_ascii=False, indent=2)
     pre_eval_entities = _scoring_entities(evaluator, runtime_bundle["sanitized_log"], "log", label_mapping)
+    _, ttp_scoring_source = evaluator.extract_promoted_report_ttps(sealed_report_str)
     report_entities = _scoring_entities(evaluator, sealed_report_str, "report", label_mapping)
     appendix_text = evaluator.extract_benchmark_appendix(sealed_report_str)
     appendix_ioc_entities = (
@@ -1468,6 +1469,7 @@ def evaluate_sealed_run(runtime_bundle, ground_truth_path=None, manifest_path=No
         "reasoning_audit": reasoning_audit,
         "ioc_scoring_policy": {
             "source": ioc_scoring_source,
+            "ttp_scoring_source": ttp_scoring_source,
             "appendix_detected": has_appendix_iocs,
             "curator_enabled": orchestration_toggles.ioc_curator,
             "fallback_applied": not has_appendix_iocs and not orchestration_toggles.ioc_curator,
@@ -1478,14 +1480,14 @@ def evaluate_sealed_run(runtime_bundle, ground_truth_path=None, manifest_path=No
             "policy": (
                 "IOC metrics are extracted from Section 8 (Benchmark Expected Artifacts Summary Appendix) "
                 "of FINAL_REPORT_SOC.md structured by proc/file/net, while Section 7 preserves the exhaustive "
-                "IOC and hash inventory; TTP metrics use final-report techniques."
+                "IOC and hash inventory; TTP metrics are extracted strictly from Section 4 (MITRE ATT&CK Summary table)."
                 if has_appendix_iocs
                 else (
                     "IOC metrics use the curated suspicious/malicious IOC set generated after verified Hunter tasks "
-                    "and Analyst synthesis; TTP metrics use final-report techniques."
+                    "and Analyst synthesis; TTP metrics are extracted strictly from Section 4 (MITRE ATT&CK Summary table)."
                     if orchestration_toggles.ioc_curator
-                    else "IOC Curator output is not passed to Reporter or Evaluator. IOC and TTP metrics are "
-                    "extracted entirely from the final report generated from Analyst-derived content."
+                    else "IOC Curator output is not passed to Reporter or Evaluator. IOC metrics use Section 7 "
+                    "(Indicators of Compromise table) and TTP metrics use Section 4 (MITRE ATT&CK Summary table)."
                 )
             ),
         },
@@ -1580,7 +1582,8 @@ def _print_benchmark_summary(runtime_bundle, final_eval_data):
             print(f"      + {stage_name}: {stage_data.get('score_10', 0):.4f}/10")
     print("-" * 70)
     print("[5] IOC & MITRE ORCHESTRATION")
-    ioc_source = (final_eval_data.get("ioc_scoring_policy") or {}).get("source", "")
+    ioc_policy_meta = final_eval_data.get("ioc_scoring_policy") or {}
+    ioc_source = ioc_policy_meta.get("source", "")
     print(
         "    - IOC Source:             "
         + (
@@ -1589,10 +1592,11 @@ def _print_benchmark_summary(runtime_bundle, final_eval_data):
             else (
                 "Curated suspicious/malicious IOC set"
                 if orchestration_toggles.ioc_curator
-                else "Final report only"
+                else "Section 7 Indicators of Compromise table"
             )
         )
     )
+    print(f"    - TTP Scoring Source:     {ioc_policy_meta.get('ttp_scoring_source', 'section_4_mitre_table')}")
     print(f"    - Curated IOC Counts:     {curated_iocs.get('counts', {})}")
     print(f"    - TTP Graph Enabled:      {orchestration_toggles.ttp_relations_graph}")
     print(f"    - MitreMapper Enabled:    {orchestration_toggles.mitre_mapper}")

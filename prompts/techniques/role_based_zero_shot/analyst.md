@@ -50,8 +50,8 @@ Required analysis structure:
 - Provide a table with Technique ID, Technique Name, Tactic, Evidence, Confidence.
 - Use Txxxx/Txxxx.xxx IDs only when supported by observed behavior.
 - Include all verified Hunter Technique IDs with their evidence basis, then add graph-related techniques only when evidence supports them.
-- Add a TTP Hypothesis Promotion Table with columns: Candidate ID, Source (Hunter/Graph/Mapper), Decision (Promote/Reject/Weak), Evidence Phrase/Event, Rationale.
-- Promoted graph/checklist candidates must also appear in the MITRE ATT&CK Mapping table. Rejected/Weak candidates must not appear in the final MITRE table.
+- Add a TTP Hypothesis Promotion Table with columns: Candidate ID, Source (Hunter/Graph/Mapper), Decision (Promote/Reject/Weak), Evidence Phrase/Event, Rationale. Include every candidate Technique ID from verified Hunter findings and the MITRE graph checklist so every upstream seed TTP is explicitly accounted for.
+- Promoted candidates must appear in the main MITRE ATT&CK Mapping table. Rejected/Weak candidates must NOT appear in the main MITRE table or prose notes/Evidence Gaps (describe telemetry gaps in plain prose without quoting rejected `Txxxx` IDs).
 
 5. IOC and Entity Inventory
 - Provide a comprehensive inventory grouped by type: Hosts, Users, Processes, Commands, Files/Paths, Hashes, IPs, Domains, URLs, IP:Port, Registry Keys, Scheduled Tasks, Services, Other.

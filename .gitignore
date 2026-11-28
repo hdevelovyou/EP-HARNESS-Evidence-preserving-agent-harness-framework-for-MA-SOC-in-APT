@@ -27,6 +27,7 @@ soc_hunt_results.json
 soc_hunt_result.json
 FINAL_REPORT_SOC.md
 tmp/
+pilot5_S23_share/
 
 # Local test/utility scripts, internal docs & legacy root duplicates
 model_check.py
@@ -37,3 +38,5 @@ unit_tests.py
 
 # Local scripts
 run_s23_deepseek_b1_rerun.ps1
+run_pilot_5configs_deepseek.ps1
+summarize_rq_tables.py

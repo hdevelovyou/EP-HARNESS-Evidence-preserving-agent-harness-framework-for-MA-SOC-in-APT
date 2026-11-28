@@ -52,8 +52,8 @@ Required output structure:
 3. Evidence-Based Reasoning Table with columns: Claim, Supporting Evidence, Reasoning Summary, Confidence.
 4. MITRE ATT&CK Mapping table with columns: Technique ID, Technique Name, Tactic, Evidence, Confidence.
    Include all verified Hunter Technique IDs with their evidence basis, then add graph-related techniques only when evidence supports them.
-   Add a TTP Hypothesis Promotion Table with columns: Candidate ID, Source (Hunter/Graph/Mapper), Decision (Promote/Reject/Weak), Evidence Phrase/Event, Rationale.
-   Promoted graph/checklist candidates must also appear in the MITRE ATT&CK Mapping table. Rejected/Weak candidates must not appear in the final MITRE table.
+   Add a TTP Hypothesis Promotion Table with columns: Candidate ID, Source (Hunter/Graph/Mapper), Decision (Promote/Reject/Weak), Evidence Phrase/Event, Rationale, accounting for every candidate Technique ID from verified Hunter findings and the MITRE graph checklist.
+   Promoted candidates must appear in the main MITRE ATT&CK Mapping table. Rejected/Weak candidates must NOT appear in the main MITRE table or prose notes/Evidence Gaps.
 5. IOC and Entity Inventory grouped by type: Hosts, Users, Processes, Commands, Files/Paths, Hashes, IPs, Domains, URLs, IP:Port, Registry Keys, Scheduled Tasks, Services, Other.
    This inventory must be exhaustive for task-relevant verified hunter findings and raw artifact evidence. Use entity context as an audit/reference source. Mark each value as malicious/suspicious/benign/contextual/unknown where possible, and do not promote contextual values to malicious IOCs without evidence.
    Include verified Hunter values before narrative-derived values. Do not drop long or repeated-looking values.

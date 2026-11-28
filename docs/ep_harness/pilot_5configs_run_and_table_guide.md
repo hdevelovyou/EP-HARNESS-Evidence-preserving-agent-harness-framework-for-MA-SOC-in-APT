@@ -11,8 +11,10 @@ Tài liệu này cung cấp:
 
 Trước khi chạy toàn bộ ma trận 25 runs, bạn chạy thử **1 kịch bản đại diện** (mặc định là `S23` hoặc `S20` — hai kịch bản nhẹ ~207 KB) qua đủ 5 bậc thang cấu hình để có ngay bộ số liệu 5 dòng đối chứng gửi giảng viên duyệt.
 
-> **Lưu ý kiểm tra tên định danh Model trên API DeepSeek:**
-> Chạy nhanh `py -3.11 model_deepseek_check.py` để xem chuỗi `model_id` chính xác mà endpoint DeepSeek của bạn trả về cho bản V4 Flash (ví dụ `deepseek-v4-flash` hoặc `deepseek-chat`), sau đó gán vào biến `$MODEL_ID` ở dòng 11 bên dưới.
+> **2 Lưu ý Bắt buộc Trước khi Chạy trên Máy Cộng sự:**
+> 1. **Trần Output Tokens (`AGENT_MAX_TOKENS = 32768`):** Trên `deepseek-v4-flash` (`deepseek-flash`), khi bỏ trống `max_tokens` ở chế độ `thinking: disabled`, API mặc định áp trần **8K (`8192` tokens $\approx$ 21.000–24.000 ký tự tiếng Việt + mã băm)** — đây chính là điểm cắt cụt `FINAL_REPORT_SOC.md` ngay giữa Mục 7 và cắt cụt `analyst_result.md` ở cuối Mục 5 trong đợt chạy thử trước! Trong khi đó, `deepseek-v4-flash` cho phép nâng `max_tokens` tối đa tới **384K (`393,216` tokens)**. Script dưới đây đã nâng `AGENT_MAX_TOKENS = 32768` (32K — chỉ là trần an toàn, model viết xong Mục 8 tự dừng nên không tốn thêm token thừa, đồng thời bao trọn cả các kịch bản lớn như `S07`, `S16`).
+> 2. **Đồng bộ Code & Kiểm tra Windows Application Control (WDAC):** Đảm bảo máy chạy đã `git pull` đầy đủ các commit mới nhất (bao gồm bản vá chuẩn hóa chuỗi `R3` trong `ContractGate`, tách biệt vùng chấm điểm Mục 4 TTP / Mục 8 IOC Appendix, và `seed_accountability_rate` trong `ORS`). Bước `[CHECK]` sẽ test nạp `scipy.spatial`, `sentence_transformers`, `chromadb` ngay từ đầu để phát hiện sớm nếu Windows chặn DLL (`.pyd`) trong `.venv`.
+> 3. **Kiểm tra tên định danh Model:** Chạy nhanh `python model_deepseek_check.py` nếu cần đối chiếu chuỗi `model_id` trên endpoint DeepSeek (`deepseek-v4-flash` hoặc `deepseek-flash`).
 
 Bạn có thể lưu đoạn mã dưới đây thành file `run_pilot_5configs_deepseek.ps1` ở thư mục gốc dự án (đã được tạo sẵn tại [run_pilot_5configs_deepseek.ps1](file:///d:/Nam4/KLTN/Project/EP-HARNESS-Evidence-preserving-agent-harness-framework-for-MA-SOC-in-APT/run_pilot_5configs_deepseek.ps1)) và chạy bằng lệnh `.\run_pilot_5configs_deepseek.ps1`:
 
@@ -22,10 +24,11 @@ $ErrorActionPreference = "Stop"
 # ==============================================================================
 # 0. CẤU HÌNH KỊCH BẢN PILOT & MODEL ĐỒNG NHẤT (Sửa tại đây nếu cần)
 # ==============================================================================
-$SCENARIO  = "S23"                   # Chọn 1 trong 5 kịch bản: "S20", "S23", "S11", "S16", "S07"
-$PROVIDER  = "deepseek"
-$MODEL_ID  = "deepseek-v4-flash"     # Đổi đúng model_id từ model_deepseek_check.py nếu khác tên
-$EXP_NAME  = "pilot5_${SCENARIO}"
+$SCENARIO   = "S23"                   # Chọn 1 trong 5 kịch bản: "S20", "S23", "S11", "S16", "S07"
+$PROVIDER   = "deepseek"
+$MODEL_ID   = "deepseek-v4-flash"     # Đổi đúng model_id từ model_deepseek_check.py nếu khác tên
+$MAX_TOKENS = "32768"                 # Mở trần 32K (vượt mức mặc định 8K của DeepSeek V4 Flash, tối đa API hỗ trợ 384K)
+$EXP_NAME   = "pilot5_${SCENARIO}"
 
 $CONFIGS = @(
     "B0_masoc",
@@ -36,12 +39,13 @@ $CONFIGS = @(
 )
 
 Write-Host "======================================================================" -ForegroundColor Cyan
-Write-Host "[PILOT] Scenario: $SCENARIO | 5 Configs | Model: $PROVIDER / $MODEL_ID" -ForegroundColor Cyan
+Write-Host "[PILOT] Scenario: $SCENARIO | 5 Configs | Model: $PROVIDER / $MODEL_ID (max_tokens=$MAX_TOKENS)" -ForegroundColor Cyan
 Write-Host "======================================================================" -ForegroundColor Cyan
 
-# 1. Khóa đồng nhất LLM cho toàn bộ các vai trò Agent (ghi đè mọi thiết lập trong .env)
+# 1. Khóa đồng nhất LLM & max_tokens=32768 cho toàn bộ các vai trò Agent (ghi đè mọi thiết lập trong .env)
 $env:AGENT_LLM_PROVIDER = $PROVIDER
 $env:AGENT_MODEL = $MODEL_ID
+$env:AGENT_MAX_TOKENS = $MAX_TOKENS
 $env:DEEPSEEK_THINKING_MODE = "disabled"
 
 $roles = @(
@@ -57,6 +61,7 @@ $roles = @(
 foreach ($role in $roles) {
     Set-Item -Path "Env:${role}_LLM_PROVIDER" -Value $PROVIDER
     Set-Item -Path "Env:${role}_MODEL" -Value $MODEL_ID
+    Set-Item -Path "Env:${role}_MAX_TOKENS" -Value $MAX_TOKENS
 }
 
 # 2. Cố định các công tắc tầng điều phối MA-SOC nền tảng
@@ -68,9 +73,9 @@ $env:ENABLE_TTP_RELATIONS_GRAPH = "true"
 $env:ENABLE_MITRE_MAPPER = "true"
 $env:ENABLE_LLM_REASONING_JUDGE = "false"
 
-# 3. Kiểm tra snapshot LLM trước khi chạy (không tốn API call)
-Write-Host "`n[CHECK] Xác nhận cấu hình LLM đồng nhất:" -ForegroundColor Yellow
-python -c "import json; from agents.llm_config import get_llm_config_snapshot; print(json.dumps(get_llm_config_snapshot(['coordinator','hunter','verifier','analyst','reporter','tools']), indent=2))"
+# 3. Kiểm tra nạp thư viện gốc (scipy/sentence_transformers/chromadb) & snapshot LLM (không tốn API call)
+Write-Host "`n[CHECK] Kiểm tra thư viện gốc & xác nhận cấu hình LLM đồng nhất:" -ForegroundColor Yellow
+python -c "import scipy.spatial, sentence_transformers, chromadb; import json; from agents.llm_config import get_llm_config_snapshot; print(json.dumps(get_llm_config_snapshot(['coordinator','hunter','verifier','analyst','reporter','tools']), indent=2))"
 
 # 4. Xem trước kế hoạch 5 runs (Dry-run)
 Write-Host "`n[PLAN] Lập kế hoạch 5 runs cho kịch bản $SCENARIO..." -ForegroundColor Yellow
@@ -89,9 +94,10 @@ python -m ep_harness.experiments run `
     --repeats 1 `
     --execute
 
-# 6. Xuất bảng tóm tắt nhanh mặc định của bộ thí nghiệm
-Write-Host "`n[SUMMARY] Tổng hợp sơ bộ:" -ForegroundColor Cyan
+# 6. Xuất bảng tóm tắt nhanh & gom trọn bộ 3 bảng RQ1, RQ2, RQ3 ra experiments/$EXP_NAME/rq_tables.md
+Write-Host "`n[SUMMARY] Tổng hợp sơ bộ & xuất bảng RQ1-RQ2-RQ3:" -ForegroundColor Cyan
 python -m ep_harness.experiments summarize --name $EXP_NAME
+python summarize_rq_tables.py --name $EXP_NAME
 ```
 
 > **Mẹo Resume an toàn:** Nếu đang chạy tới cấu hình thứ 3 hoặc thứ 4 mà gặp giới hạn hạn mức ngày (mã thoát `75`), bạn chỉ cần chạy lại đúng lệnh `.\run_pilot_5configs_deepseek.ps1` (không có cờ `--no-resume`) — hệ thống sẽ tự động bỏ qua các cấu hình đã có `eval_report.json` và chạy tiếp cấu hình còn dở!
@@ -103,7 +109,10 @@ python -m ep_harness.experiments summarize --name $EXP_NAME
 Sau khi chạy xong 5 cấu hình cho kịch bản (ví dụ `S23`), trong thư mục `runs/` sẽ có 5 thư mục con dạng `pilot5_S23_<Config>_S23_r1_<timestamp>/`. Trong mỗi thư mục con có **3 file JSON chứa toàn bộ số liệu** tương ứng với 3 Câu hỏi Nghiên cứu:
 
 ### 2.1. Bảng 1 — Kết quả Thực nghiệm RQ1 (Hiệu năng Tái dựng TTP & IOC)
-* **Nguồn dữ liệu:** File `eval_report.json` $\rightarrow$ nhánh `"layer_2_audit"`.
+* **Nguồn dữ liệu:** File `eval_report.json` $\rightarrow$ nhánh `"layer_2_audit"` (kèm kiểm tra phạm vi trích xuất tại `"ioc_scoring_policy"`).
+* **Quy ước tách biệt vùng chấm điểm (Metric Scope Isolation):**
+  * **Tập chấm điểm TTP (`ttp_scoring_source = "section_4_mitre_table"`):** Chỉ đọc cột `Technique ID` của **Mục 4 (`MITRE ATT&CK Summary` table)**, cách ly hoàn toàn khỏi phần văn xuôi, ghi chú `Evidence Gaps` và các mã bị đánh giá `Reject/Weak`.
+  * **Tập chấm điểm IOC (`source = "report_appendix"`, `appendix_detected = true`):** Chỉ đọc 3 dòng `proc:`, `file:`, `net:` của **Mục 8 (`Appendix: Benchmark Expected Artifacts Summary`)**, trong khi **Mục 7 (`Indicators of Compromise` table)** giữ trọn kho IOC & mã băm vận hành SOC.
 * **Ánh xạ trường JSON sang cột bảng:**
   * $P_{\text{TTP}}$: `layer_2_audit.precision_ttps`
   * $R_{\text{TTP}}$: `layer_2_audit.recall_ttps`
@@ -136,8 +145,8 @@ Sau khi chạy xong 5 cấu hình cho kịch bản (ví dụ `S23`), trong thư 
   * $\text{ERV}_{\text{find}}$ *(Độ hợp lệ tham chiếu)*: `ech_measurement.json` $\to$ `findings.reference_validity`
   * $\text{PC}_{\text{rep}}$ *(Độ đầy đủ nguồn gốc)*: `ech_measurement.json` $\to$ `report.provenance_completeness`
   * $\text{ICR}_{\text{find}}$ *(Trích dẫn nhiễu)*: `ech_measurement.json` $\to$ `findings.irrelevant_citation_rate`
-  * $F_{\text{TTP}}$ *(Bảo toàn TTP Analyst $\to$ Report)*: `reasoning_eval_report.json` $\to$ `stages.final_report.rule_based.ttp_fidelity_to_analyst`
-  * $\text{ORS}$ *(Điểm lập luận /10)*: `reasoning_eval_report.json` $\to$ `overall_reasoning_score`
+  * $F_{\text{TTP}}$ *(Bảo toàn TTP Promoted Analyst $\to$ Mục 4 Report)*: `reasoning_eval_report.json` $\to$ `stages.final_report.rule_based.ttp_fidelity_to_analyst`
+  * $\text{ORS}$ *(Điểm lập luận /10 — sử dụng `seed_accountability_rate` cho chặng Analyst & đối chiếu trên tập `Verified` handoff)*: `reasoning_eval_report.json` $\to$ `overall_reasoning_score`
 
 **Mẫu trình bày Bảng RQ2 (Báo cáo Giảng viên):**
 
@@ -177,60 +186,14 @@ Sau khi chạy xong 5 cấu hình cho kịch bản (ví dụ `S23`), trong thư 
 
 ---
 
-## 3. Lệnh Tự động Trích xuất Đủ 3 Bảng RQ1 – RQ2 – RQ3 ra Markdown
+## 3. Script Tự động Trích xuất Đủ 3 Bảng RQ1 – RQ2 – RQ3 ra Markdown (`summarize_rq_tables.py`)
 
-Sau khi chạy xong `.\run_pilot_5configs_deepseek.ps1` (ví dụ với `$EXP_NAME = "pilot5_S23"`), bạn chỉ cần chạy đoạn lệnh Python một dòng dưới đây để hệ thống tự động đọc toàn bộ 5 thư mục kết quả và in thẳng ra **3 bảng Markdown hoàn chỉnh cho RQ1, RQ2, RQ3** để copy gửi thầy:
+Script độc lập [summarize_rq_tables.py](file:///d:/Nam4/KLTN/Project/EP-HARNESS-Evidence-preserving-agent-harness-framework-for-MA-SOC-in-APT/summarize_rq_tables.py) đã được đặt sẵn ngay tại thư mục gốc dự án (và tự động gọi ở cuối `run_pilot_5configs_deepseek.ps1`). Bạn có thể chạy lại bất cứ lúc nào bằng 1 dòng lệnh:
 
 ```powershell
-python -c "
-import json, pathlib
+# Gom bảng cho bản chạy Pilot 1 kịch bản (mặc định xuất ra experiments/pilot5_S23/rq_tables.md)
+python summarize_rq_tables.py --name pilot5_S23
 
-exp_name = 'pilot5_S23'
-plan = json.loads(pathlib.Path(f'experiments/{exp_name}/plan.json').read_text(encoding='utf-8'))
-runs_root = pathlib.Path('runs')
-
-rows = []
-for r in plan['runs']:
-    cands = sorted(f for f in runs_root.glob(r['run_name'] + '_*') if (f / 'eval_report.json').exists())
-    if not cands: continue
-    d = cands[-1]
-    ev = json.loads((d / 'eval_report.json').read_text(encoding='utf-8'))
-    ech = json.loads((d / 'ech_measurement.json').read_text(encoding='utf-8'))
-    rea = json.loads((d / 'reasoning_eval_report.json').read_text(encoding='utf-8'))
-    l2 = ev['layer_2_audit']
-    om = ev['metadata']['openai_metrics']
-    tok_m = (om.get('input_tokens', 0) + om.get('output_tokens', 0)) / 1e6
-    lat_net = ev['metadata']['latency_seconds'] - (om.get('rate_limit') or {}).get('wait_seconds', 0.0)
-    eta = (l2['enrichment_quality_score'] / tok_m) if tok_m > 0 else 0.0
-    rows.append({
-        'cfg': r['config'], 'sc': r['scenario'],
-        'p_t': l2['precision_ttps'], 'r_t': l2['recall_ttps'], 'f1_t': l2['f1_ttps'], 'j_t': l2['jaccard_ttps'],
-        'p_i': l2['precision_iocs'], 'r_i': l2['recall_iocs'], 'f1_i': l2['f1_iocs'], 'sl2': l2['enrichment_quality_score'],
-        'ucr_f': ech['findings']['unsupported_claim_rate'], 'ucr_fw': ech['forwarded_findings']['unsupported_claim_rate'],
-        'ucr_a': ech['analysis']['unsupported_claim_rate'], 'ucr_r': ech['report']['unsupported_claim_rate'],
-        'erv': ech['findings']['reference_validity'], 'pc': ech['report']['provenance_completeness'],
-        'icr': ech['findings']['irrelevant_citation_rate'],
-        'fttp': rea['stages']['final_report']['rule_based']['ttp_fidelity_to_analyst'],
-        'ors': rea['overall_reasoning_score'],
-        'calls': om.get('llm_calls', 0), 'tok_m': round(tok_m, 3), 'lat': round(lat_net, 1), 'eta': round(eta, 3),
-    })
-
-print('\n### BẢNG RQ1: HIỆU NĂNG TÁI DỰNG TTP & IOC')
-print('| Config | P_TTP | R_TTP | F1_TTP | J_TTP | P_IOC | R_IOC | F1_IOC | S_L2 (/10) |')
-print('|---|---:|---:|---:|---:|---:|---:|---:|---:|')
-for x in rows:
-    print(f\"| {x['cfg']} | {x['p_t']} | {x['r_t']} | {x['f1_t']} | {x['j_t']} | {x['p_i']} | {x['r_i']} | {x['f1_i']} | {x['sl2']} |\")
-
-print('\n### BẢNG RQ2: BẢO TOÀN BẰNG CHỨNG & ĐỘ TRUNG THỰC HANDOFF')
-print('| Config | UCR_find | UCR_fwd | UCR_ana | UCR_rep | ERV_find | PC_rep | ICR_find | F_TTP | ORS (/10) |')
-print('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
-for x in rows:
-    print(f\"| {x['cfg']} | {x['ucr_f']} | {x['ucr_fw']} | {x['ucr_a']} | {x['ucr_r']} | {x['erv']} | {x['pc']} | {x['icr']} | {x['fttp']} | {x['ors']} |\")
-
-print('\n### BẢNG RQ3: CHI PHÍ VẬN HÀNH & HIỆU SUẤT ĐIỀU PHỐI')
-print('| Config | LLM Calls | Tokens (M) | Net Latency (s) | Efficiency (S_L2 / 1M Tok) |')
-print('|---|---:|---:|---:|---:|')
-for x in rows:
-    print(f\"| {x['cfg']} | {x['calls']} | {x['tok_m']} | {x['lat']} | {x['eta']} |\")
-"
+# Hoặc khi chạy xong trọn bộ 25 runs (tự động tính thêm μ ± σ_cross, ΔF1_TTP và ConsistencyRate xuyên kịch bản ở Bảng RQ3)
+python summarize_rq_tables.py --name main25_deepseek --out rq_25runs_summary.md
 ```

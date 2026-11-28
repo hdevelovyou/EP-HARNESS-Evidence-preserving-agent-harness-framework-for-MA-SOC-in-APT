@@ -33,11 +33,39 @@ _DEFAULT_PROVIDERS = {
 }
 
 
+_DEFAULT_MAX_TOKENS = {
+    "deepseek": 32768,
+    "openai": 16384,
+    "google": 8192,
+}
+
+
 @dataclass(frozen=True)
 class AgentLLMSettings:
     agent_name: str
     provider: str
     model: str
+    max_tokens: int = 32768
+
+
+def _resolve_max_tokens(env_prefix, provider):
+    default_cap = str(_DEFAULT_MAX_TOKENS.get(provider, 16384))
+    raw = (
+        os.getenv(f"{env_prefix}_MAX_TOKENS")
+        or os.getenv("AGENT_MAX_TOKENS")
+        or default_cap
+    ).strip()
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError(
+            f"Invalid MAX_TOKENS value {raw!r} for {env_prefix}; expected a positive integer."
+        ) from exc
+    if value <= 0:
+        raise ValueError(
+            f"MAX_TOKENS must be > 0 for {env_prefix}; got {value}."
+        )
+    return value
 
 
 def resolve_agent_llm_settings(agent_name):
@@ -63,11 +91,13 @@ def resolve_agent_llm_settings(agent_name):
         or _DEFAULT_MODELS[provider]
     ).strip()
     model = _MODEL_ALIASES.get(raw_model.lower(), raw_model)
+    max_tokens = _resolve_max_tokens(env_prefix, provider)
 
     return AgentLLMSettings(
         agent_name=agent_name,
         provider=provider,
         model=model,
+        max_tokens=max_tokens,
     )
 
 
@@ -79,6 +109,7 @@ def get_llm_config_snapshot(agent_names):
         snapshot[agent_name] = {
             "provider": settings.provider,
             "model": settings.model,
+            "max_tokens": settings.max_tokens,
         }
         if settings.provider == "deepseek":
             snapshot[agent_name]["thinking_mode"] = _deepseek_thinking_mode()
@@ -90,12 +121,14 @@ def create_agent_llm(
     *,
     temperature=0,
     timeout=None,
+    max_tokens=None,
     json_mode=False,
     response_schema=None,
 ):
     """Create a LangChain chat model from the shared benchmark toggles."""
     settings = resolve_agent_llm_settings(agent_name)
     timeout = timeout or int(os.getenv("AGENT_MODEL_TIMEOUT_SECONDS", "300"))
+    effective_max_tokens = int(max_tokens) if max_tokens is not None else settings.max_tokens
 
     if settings.provider == "google":
         from langchain_google_genai import ChatGoogleGenerativeAI
@@ -104,6 +137,7 @@ def create_agent_llm(
         kwargs = {
             "model": settings.model,
             "temperature": temperature,
+            "max_output_tokens": effective_max_tokens,
             "google_api_key": api_key,
         }
         if json_mode:
@@ -120,6 +154,7 @@ def create_agent_llm(
             model=settings.model,
             temperature=temperature,
             timeout=timeout,
+            max_tokens=effective_max_tokens,
             openai_api_key=api_key,
             base_url=os.getenv(
                 "DEEPSEEK_BASE_URL",
@@ -140,6 +175,7 @@ def create_agent_llm(
             model=settings.model,
             temperature=temperature,
             timeout=timeout,
+            max_tokens=effective_max_tokens,
             openai_api_key=api_key,
         )
 

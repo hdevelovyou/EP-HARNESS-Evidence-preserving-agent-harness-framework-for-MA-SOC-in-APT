@@ -13,18 +13,27 @@ class AnalystAgent:
     def analyze_incident(self, hunt_results, raw_log, entity_context=None, ttp_relations_context=None):
         prompt = build_analyst_prompt()
         chain = prompt | self.llm
-        analyst_log = raw_log
+        analyst_log = str(raw_log or "")
         if ttp_relations_context:
+            claims_marker = "\n\nEvidence claims (required)."
+            trailing_contract = ""
+            if claims_marker in analyst_log:
+                base_log, tail = analyst_log.split(claims_marker, 1)
+                analyst_log = base_log
+                trailing_contract = claims_marker + tail
             analyst_log = (
-                f"{raw_log}\n\n"
+                f"{analyst_log}\n\n"
                 "Controlled MITRE ATT&CK relations graph context for horizontal TTP reasoning:\n"
                 f"{ttp_relations_context}\n\n"
                 "Use the graph context to consider related techniques, but include a Technique ID "
-                "only when observed evidence or verified hunter findings support it. If a graph "
-                "neighbor is plausible but unsupported, list it under evidence gaps instead of the "
-                "MITRE ATT&CK Mapping table. For every evidence-gated checklist item, explicitly "
-                "decide Promote, Reject, or Weak; promoted items must be included in the MITRE "
-                "ATT&CK Mapping table with evidence. Prefer exact sub-techniques over generic parents."
+                "in the main MITRE ATT&CK Mapping table only when observed evidence or verified hunter "
+                "findings support it. Account for every candidate Technique ID from verified hunter "
+                "findings and the evidence-gated graph checklist inside the TTP Hypothesis Promotion "
+                "Table with an explicit Promote, Reject, or Weak decision; promoted items must also "
+                "appear in the main MITRE ATT&CK Mapping table with evidence, while Reject/Weak IDs "
+                "must NOT appear in the main table or narrative Evidence Gaps (describe telemetry "
+                "gaps in plain prose without quoting rejected Txxxx IDs). Prefer exact sub-techniques "
+                f"over generic parents.{trailing_contract}"
             )
         content = chain.invoke({
             "results": hunt_results,

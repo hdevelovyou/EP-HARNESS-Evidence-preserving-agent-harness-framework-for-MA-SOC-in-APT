@@ -31,6 +31,7 @@ not by this gate.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
 
 from .capsule import (
     CAPSULE_ID_PATTERN,
@@ -303,11 +304,28 @@ class ContractGate:
         return out
 
     # ---------------- R3 ----------------
+    @staticmethod
+    def _normalize_lexical(value: str, *, strip_quotes: bool = False) -> str:
+        text = (
+            str(value)
+            .lower()
+            .replace('\\"', '"')
+            .replace("\\'", "'")
+            .replace("\\`", "`")
+            .replace('`"', '"')
+            .replace("\\\\", "\\")
+        )
+        if strip_quotes:
+            text = text.replace('"', "").replace("'", "").replace("`", "")
+        return re.sub(r"\s+", " ", text).strip()
+
     def _observables(self, capsule: Capsule) -> list[Violation]:
         """Each observable must occur in a cited event or a parent claim.
 
         This is lexical anchoring: it shows the value was really seen, not
-        that the claim about it is true.
+        that the claim about it is true. Escape sequences, quote wrappers,
+        and repeated whitespace are normalized so verbatim command/path
+        observables are not falsely rejected by JSON/shell escaping.
         """
         out = []
         for index, claim in enumerate(capsule.claims):
@@ -318,12 +336,23 @@ class ContractGate:
                 parent = self._parent_claim(capsule, ref)
                 if parent is not None:
                     haystacks.append("\n".join((parent.text, *parent.observables)).lower())
+            norm_haystacks = [self._normalize_lexical(h) for h in haystacks]
+            unquoted_haystacks = [self._normalize_lexical(h, strip_quotes=True) for h in haystacks]
             for observable in claim.observables:
                 needle = str(observable).strip().lower()
-                if needle and not any(needle in h for h in haystacks):
-                    out.append(
-                        Violation("R3", "observable_not_in_evidence", f"{observable!r} not in cited evidence", index)
-                    )
+                if not needle:
+                    continue
+                if any(needle in h for h in haystacks):
+                    continue
+                norm_needle = self._normalize_lexical(needle)
+                if norm_needle and any(norm_needle in nh for nh in norm_haystacks):
+                    continue
+                unquoted_needle = self._normalize_lexical(needle, strip_quotes=True)
+                if unquoted_needle and any(unquoted_needle in uh for uh in unquoted_haystacks):
+                    continue
+                out.append(
+                    Violation("R3", "observable_not_in_evidence", f"{observable!r} not in cited evidence", index)
+                )
         return out
 
     # ---------------- R4 ----------------
