@@ -151,6 +151,24 @@ def test_observable_must_occur_in_cited_evidence():
     assert [v.claim_index for v in result.violations if v.code == "observable_not_in_evidence"] == [0]
 
 
+def test_observable_matching_ignores_escaping_and_spacing():
+    """Telemetry keeps escaped quotes, doubled spaces, doubled backslashes and HTML entities; claims do not."""
+    from ep_harness.gate import anchor_form
+
+    gate = make_gate()
+    gate.ledger.add_event("event-4", {"process": {"command_line":
+                          'cmd.exe /c net  localgroup \\"Administrators\\" &amp;&amp; '
+                          'xcopy  /I /Y \\"XSIM01\\\\XTID05\\\\src\\" C:\\\\inetpub\\\\wwwroot'}})
+    same = Claim("Local admin group enumerated and web root staged", "OBSERVED", ("event-4",), claim_id="c1",
+                 observables=('net localgroup "Administrators"', 'xcopy /I /Y "XSIM01\\XTID05\\src" C:\\inetpub\\wwwroot',
+                              "NET LOCALGROUP Administrators"))
+    other = Claim("Domain admin group enumerated", "OBSERVED", ("event-4",), claim_id="c2",
+                  observables=('net localgroup "Domain Admins"',))
+    result = gate.check(finding(same, other))
+    assert [v.claim_index for v in result.violations if v.code == "observable_not_in_evidence"] == [1]
+    assert anchor_form('a  \\"B\\"\\\\\\\\c &amp; [.]d') == 'a b\\c & .d'
+
+
 def test_carried_hypothesis_cannot_become_inference():
     gate = make_gate()
     accepted_finding(gate, GUESS)
