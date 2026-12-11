@@ -7,7 +7,7 @@ from collections import defaultdict
 from src.domain_pack import load_domain_pack
 
 
-DEFAULT_TASK_EVENT_LIMIT = 120
+DEFAULT_TASK_EVENT_LIMIT = 350
 
 _HASH_PATTERN = re.compile(r"\b(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{40}|[0-9a-fA-F]{64})\b")
 _IP_PATTERN = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
@@ -317,14 +317,29 @@ class EvidenceExtractor:
             "observable_inventory": observables,
             "events": selected,
         }
-        return json.dumps(view, ensure_ascii=False, indent=2)
+        return self._dump_compact_view(view)
 
     def build_analysis_context(self, evidence_store):
-        return json.dumps({
+        return self._dump_compact_view({
             "dataset": evidence_store.get("dataset", {}),
             "observable_inventory": evidence_store.get("observables", {}),
             "events": evidence_store.get("events", []),
-        }, ensure_ascii=False, indent=2)
+        })
+
+    @staticmethod
+    def _dump_compact_view(payload):
+        events = payload.get("events")
+        if not isinstance(events, list) or not events:
+            return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        head = {key: value for key, value in payload.items() if key != "events"}
+        event_lines = ",\n".join(
+            json.dumps(event, ensure_ascii=False, separators=(",", ":"))
+            for event in events
+        )
+        if not head:
+            return f'{{"events":[\n{event_lines}\n]}}'
+        prefix = json.dumps(head, ensure_ascii=False, separators=(",", ":"))[:-1]
+        return f'{prefix},"events":[\n{event_lines}\n]}}'
 
     def _event_sort_num(self, event_id):
         match = re.search(r"\d+", str(event_id or ""))

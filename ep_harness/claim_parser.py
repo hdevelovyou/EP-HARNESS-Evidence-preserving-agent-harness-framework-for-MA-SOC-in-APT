@@ -25,8 +25,16 @@ from .capsule import Claim
 
 FENCE = "evidence_claims"
 _BLOCK = re.compile(r"```[ \t]*(?:json[ \t]+)?" + FENCE + r"[ \t]*\r?\n(.*?)```", re.DOTALL | re.IGNORECASE)
+_UNCLOSED_BLOCK = re.compile(
+    r"```[ \t]*(?:json[ \t]+)?" + FENCE + r"[ \t]*\r?\n(?![\s\S]*```)(.*)$",
+    re.DOTALL | re.IGNORECASE,
+)
 # Fallbacks a model commonly produces instead of the asked-for fence.
 _JSON_FENCE = re.compile(r"```[ \t]*json[ \t]*\r?\n(.*?)```", re.DOTALL | re.IGNORECASE)
+_UNCLOSED_JSON_FENCE = re.compile(
+    r"```[ \t]*json[ \t]*\r?\n(?![\s\S]*```)(.*)$",
+    re.DOTALL | re.IGNORECASE,
+)
 _LABELLED = re.compile(FENCE + r"\s*[:=]?\s*(\[.*\])", re.DOTALL | re.IGNORECASE)
 _TAG = re.compile(r"[ \t]*\[(c\d+)\]")
 
@@ -61,15 +69,45 @@ class ParsedClaims:
 def _locate(text: str):
     """(match, how) for the claims block, trying the asked-for fence first."""
     matches = list(_BLOCK.finditer(text))
-    if matches:
+    unclosed = _UNCLOSED_BLOCK.search(text)
+    if matches and (not unclosed or matches[-1].start() > unclosed.start()):
         return matches[-1], ""
+    if unclosed:
+        return unclosed, f"read an unclosed ```{FENCE} block"
     for match in reversed(list(_JSON_FENCE.finditer(text))):
         if re.search(r"[\"'](text|statement|claim)[\"']", match.group(1), re.IGNORECASE):
             return match, "read a ```json block as the claims block"
+    unclosed_json = _UNCLOSED_JSON_FENCE.search(text)
+    if unclosed_json and re.search(r"[\"'](text|statement|claim)[\"']", unclosed_json.group(1), re.IGNORECASE):
+        return unclosed_json, "read an unclosed ```json block as the claims block"
     match = _LABELLED.search(text)
     if match:
         return match, "read an unfenced claims list"
     return None, ""
+
+
+def _salvage_truncated_list(raw: str) -> list[dict]:
+    """Extract leading complete claim objects from a JSON list that was cut off mid-stream."""
+    s = raw.lstrip()
+    if not s.startswith("["):
+        return []
+    decoder = json.JSONDecoder()
+    idx, n = 1, len(s)
+    salvaged: list[dict] = []
+    while idx < n:
+        while idx < n and s[idx] in " \t\r\n,":
+            idx += 1
+        if idx >= n or s[idx] == "]" or s[idx] != "{":
+            break
+        try:
+            obj, end_idx = decoder.raw_decode(s, idx)
+        except json.JSONDecodeError:
+            break
+        if not isinstance(obj, dict):
+            break
+        salvaged.append(obj)
+        idx = end_idx
+    return salvaged
 
 
 def _loads_lenient(raw: str) -> tuple[object, list[str]]:
@@ -98,6 +136,9 @@ def _loads_lenient(raw: str) -> tuple[object, list[str]]:
         pythonish = re.sub(r"\btrue\b", "True", re.sub(r"\bfalse\b", "False", re.sub(r"\bnull\b", "None", fixed)))
         return ast.literal_eval(pythonish), repairs + ["read single-quoted JSON"]
     except (ValueError, SyntaxError) as error:
+        salvaged = _salvage_truncated_list(fixed)
+        if salvaged:
+            return salvaged, repairs + [f"salvaged {len(salvaged)} complete claims from truncated block"]
         raise ValueError(str(error)) from error
 
 

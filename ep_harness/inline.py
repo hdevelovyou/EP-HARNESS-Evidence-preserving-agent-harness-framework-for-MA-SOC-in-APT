@@ -628,7 +628,7 @@ class InlineECH:
             lines.append(f"- {claim_id}: \"{claim.text}\" cites parents {list(claim.parent_claims) or 'none'} "
                          f"and events {list(claim.event_ids) or 'none'} -> {reasons.get(claim_id, '')}")
         lines.append("Verified claims you may cite as parent_claims:")
-        lines += [f"    {ref}: {text}" for ref, text in refs[:12]] or ["    none: lower the claim to HYPOTHESIS"]
+        lines += [f"    {ref}: {text}" for ref, text in refs[:200]] or ["    none: lower the claim to HYPOTHESIS"]
         return "\n".join(lines)
 
     def analysis_claims_json(self, claim_ids) -> str:

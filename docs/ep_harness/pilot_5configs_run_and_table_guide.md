@@ -162,27 +162,30 @@ Sau khi chạy xong 5 cấu hình cho kịch bản (ví dụ `S23`), trong thư 
 
 ---
 
-### 2.3. Bảng 3 — Kết quả Thực nghiệm RQ3 (Chi phí Vận hành & Độ Ổn định Xuyên Kịch bản)
-* **Nguồn dữ liệu:** File `eval_report.json` $\rightarrow$ nhánh `"metadata"`.
-* **Ánh xạ trường JSON sang cột bảng (cho từng kịch bản hoặc trung bình 5 kịch bản):**
-  * $N_{\text{calls}}$ *(Số lượt gọi LLM)*: `metadata.openai_metrics.llm_calls`
-  * $N_{\text{tokens}}$ *(Triệu Tokens)*: `(metadata.openai_metrics.input_tokens + metadata.openai_metrics.output_tokens) / 1e6`
-  * $L_{\text{net}}$ *(Thời gian chạy ròng, giây)*: `metadata.latency_seconds - metadata.openai_metrics.rate_limit.wait_seconds`
-  * $\eta_{\text{token}}$ *(Điểm $S_{L2}$ / 1M Tokens)*: `layer_2_audit.enrichment_quality_score / (N_tokens)`
-  * **Khi chạy đủ $K = 5$ kịch bản (`S20, S23, S11, S16, S07`):** Bổ sung thêm 3 cột **Cross-Scenario Stability** tính trên 5 kịch bản:
-    * $\mu_{S_{L2}} \pm \sigma_{\text{cross}}$: Trung bình và độ lệch chuẩn xuyên 5 kịch bản của điểm $S_{L2}$.
-    * $\overline{\Delta F1_{\text{TTP}}}$ *(vs. `B1`)*: Mức tăng $F1_{\text{TTP}}$ trung bình qua 5 kịch bản so với `B1_structured_capsule`.
-    * $\text{ConsistencyRate}$: Tỷ lệ số kịch bản (trên 5 kịch bản, ví dụ `5/5 = 100%`) mà cấu hình đạt cải thiện đồng thời về $S_{L2}$ hoặc giảm $\text{UCR}_{\text{rep}}$ so với `B1`.
+### 2.3. Bảng 3 — Kết quả Thực nghiệm RQ3 (Hiệu quả Điều phối Thích ứng, Trung thực Suy luận Liên Tác tử & Độ Ổn định Xuyên Kịch bản)
+* **Nguồn dữ liệu:** Tổ hợp từ `ech_inline_audit.json`, `reasoning_eval_report.json` và `eval_report.json` *(loại bỏ hoàn toàn Độ trễ thời gian thực `Net Latency` vốn phụ thuộc nhiễu mạng và tải hàng đợi của máy chủ API đám mây)*.
+* **Ánh xạ trường JSON & Công thức từng Metric:**
+  * $\text{CGAR}$ *(Capsule Gate Acceptance Rate $\uparrow$)*: `ech_inline_audit.json` $\to$ `summary.gate.status_rates.ACCEPTED` — tỷ lệ các viên nang bàn giao (capsules) đạt chuẩn hợp đồng bằng chứng.
+  * $\text{VTSR}$ *(Verified Task Survival Rate $\uparrow$)*: `reasoning_eval_report.json` $\to$ `stages.hunt_results.rule_based.verified_task_ratio` — tỷ lệ tác vụ điều tra sống sót hợp lệ qua cổng kiểm định (đo khả năng sửa lỗi cục bộ chống "chặn cứng quá tay" của `Adaptive Policy`).
+  * $\text{IRFI}$ *(Inter-Agent Reasoning Faithfulness Index $\uparrow$, thang $[0, 1]$)*: Trung bình cộng của 3 chỉ số trung thực suy luận liên chặng trong `reasoning_eval_report.json`:
+    $$\text{IRFI} = \frac{1}{3} \Big( \text{SAR} + \text{GEP} + F_{\text{TTP}} \cdot (1 - \text{UTA}) \Big)$$
+    với $\text{SAR}$ = `seed_accountability_rate` (*Hunter $\to$ Analyst*), $\text{GEP}$ = `graph_expansion_precision` (*MITRE Graph Grounding*), và $F_{\text{TTP}} \cdot (1 - \text{UTA})$ = `ttp_fidelity_to_analyst * (1 - unsupported_ttp_addition_ratio)` (*Analyst $\to$ Reporter*).
+  * $N_{\text{calls}}$ & $N_{\text{tokens}}$ *(Ngân sách suy luận bất biến theo mạng $\downarrow$)*: `metadata.openai_metrics.llm_calls` và `(input_tokens + output_tokens) / 1e6`.
+  * $\eta_{\text{reason}}$ & $\eta_{\text{L2}}$ *(Hiệu suất Suy luận & Phát hiện trên mỗi triệu Token $\uparrow$)*:
+    $$\eta_{\text{reason}} = \frac{\text{ORS}}{N_{\text{tokens}}}, \qquad \eta_{\text{L2}} = \frac{S_{L2}}{N_{\text{tokens}}}$$
+  * **Khi chạy đủ $K = 5$ kịch bản (`S20, S23, S11, S16, S07`):** Bổ sung các cột **Cross-Scenario Stability**:
+    * $\mu_{\text{ORS}} \pm \sigma_{\text{cross}}$ và $\mu_{S_{L2}} \pm \sigma_{\text{cross}}$: Trung bình & độ lệch chuẩn xuyên 5 kịch bản của điểm lập luận và điểm phát hiện.
+    * $\text{ConsistencyRate}$ *(vs. `B1`)*: Tỷ lệ số kịch bản (trên 5 kịch bản) mà cấu hình duy trì cải thiện về $S_{L2}$ hoặc giảm $\text{UCR}_{\text{rep}}$ so với `B1_structured_capsule`.
 
 **Mẫu trình bày Bảng RQ3:**
 
-| Cấu hình Pipeline | $N_{\text{calls}}$ | $N_{\text{tokens}} \text{ (M)}$ | $L_{\text{net}} \text{ (s)}$ | $\eta_{\text{token}} \uparrow$ | $\mu_{S_{L2}} \pm \sigma_{\text{cross}}$ *(Khi đủ 5 kịch bản)* | $\text{ConsistencyRate}$ *(vs. B1)* |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `B0_masoc` | ... | ... | ... | ... | ... | — |
-| `B1_structured_capsule` | ... | ... | ... | ... | ... | *(Baseline)* |
-| `L1_gate` | ... | ... | ... | ... | ... | ... |
-| `L2_semantic` | ... | ... | ... | ... | ... | ... |
-| **`Full_ep_harness`** | **...** | **...** | **...** | **...** | **...** | **...** |
+| Cấu hình Pipeline | $\text{CGAR} \uparrow$ | $\text{VTSR} \uparrow$ | $\text{IRFI} \uparrow$ | $N_{\text{calls}} \downarrow$ | $N_{\text{tokens}} \text{ (M)} \downarrow$ | $\eta_{\text{reason}} \uparrow$ | $\eta_{\text{L2}} \uparrow$ | $\mu_{\text{ORS}} \pm \sigma_{\text{cross}}$ *(Đủ 5 KB)* |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `B0_masoc` | — | ... | ... | ... | ... | ... | ... | ... |
+| `B1_structured_capsule` | ... | ... | ... | ... | ... | ... | ... | ... |
+| `L1_gate` | ... | ... | ... | ... | ... | ... | ... | ... |
+| `L2_semantic` | ... | ... | ... | ... | ... | ... | ... | ... |
+| **`Full_ep_harness`** | **...** | **...** | **...** | **...** | **...** | **...** | **...** | **...** |
 
 ---
 
