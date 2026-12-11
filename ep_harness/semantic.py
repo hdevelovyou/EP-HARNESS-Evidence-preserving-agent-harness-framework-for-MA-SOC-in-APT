@@ -498,20 +498,78 @@ def judge_items(report: SemanticReport, capsule: Capsule, ledger: EvidenceLedger
     return items
 
 
-def parse_judge_verdicts(text: str) -> tuple[dict[str, tuple[str, str]], str]:
-    """Read ```claim_verdicts [{"id","verdict","reason"}] from the judge's answer."""
-    match = list(re.finditer(r"```" + _JUDGE_FENCE + r"[ \t]*\r?\n(.*?)```", str(text or ""), re.DOTALL))
-    if not match:
-        return {}, f"no ```{_JUDGE_FENCE} block found"
+def _locate_judge_block(text: str) -> str | None:
+    src = str(text or "")
+    closed = list(re.finditer(r"```[ \t]*(?:json[ \t]+)?" + _JUDGE_FENCE + r"[ \t]*\r?\n(.*?)```", src, re.DOTALL | re.IGNORECASE))
+    unclosed = re.search(r"```[ \t]*(?:json[ \t]+)?" + _JUDGE_FENCE + r"[ \t]*\r?\n(?![\s\S]*```)(.*)$", src, re.DOTALL | re.IGNORECASE)
+    if closed and (not unclosed or closed[-1].start() > unclosed.start()):
+        return closed[-1].group(1)
+    if unclosed:
+        return unclosed.group(1)
+    for m in reversed(list(re.finditer(r"```[ \t]*json[ \t]*\r?\n(.*?)```", src, re.DOTALL | re.IGNORECASE))):
+        if re.search(r"[\"']verdict[\"']", m.group(1), re.IGNORECASE):
+            return m.group(1)
+    unclosed_json = re.search(r"```[ \t]*json[ \t]*\r?\n(?![\s\S]*```)(.*)$", src, re.DOTALL | re.IGNORECASE)
+    if unclosed_json and re.search(r"[\"']verdict[\"']", unclosed_json.group(1), re.IGNORECASE):
+        return unclosed_json.group(1)
+    return None
+
+
+def _decode_judge_records(raw: str) -> tuple[list[dict], str]:
+    from .claim_parser import _loads_lenient
+
+    first_error = ""
     try:
-        records = json.loads(match[-1].group(1))
-    except json.JSONDecodeError as error:
-        return {}, f"{_JUDGE_FENCE} block is not valid JSON: {error.msg}"
+        parsed, _ = _loads_lenient(raw)
+        if isinstance(parsed, dict):
+            parsed = parsed.get("verdicts", parsed.get("claims", [parsed] if "verdict" in parsed else []))
+        if isinstance(parsed, list):
+            return [r for r in parsed if isinstance(r, dict)], ""
+    except ValueError as error:
+        first_error = str(error)
+
+    # Salvage leading valid JSON list/objects when trailing commentary causes "Extra data".
+    decoder = json.JSONDecoder()
+    s = raw.strip()
+    idx, n = 0, len(s)
+    collected: list[dict] = []
+    while idx < n:
+        match = re.search(r"[\[{]", s[idx:])
+        if not match:
+            break
+        start = idx + match.start()
+        try:
+            obj, end = decoder.raw_decode(s, start)
+        except json.JSONDecodeError as error:
+            if not first_error:
+                first_error = error.msg
+            break
+        if isinstance(obj, list):
+            collected.extend(r for r in obj if isinstance(r, dict))
+        elif isinstance(obj, dict):
+            if isinstance(obj.get("verdicts"), list):
+                collected.extend(r for r in obj["verdicts"] if isinstance(r, dict))
+            elif "verdict" in obj:
+                collected.append(obj)
+        idx = end
+    if collected:
+        return collected, ""
+    return [], f"{_JUDGE_FENCE} block is not valid JSON: {first_error or 'unreadable JSON'}"
+
+
+def parse_judge_verdicts(text: str) -> tuple[dict[str, tuple[str, str]], str]:
+    """Read ```claim_verdicts [{"id","verdict","reason"}] from the judge's answer (lenient to trailing text/slips)."""
+    raw_block = _locate_judge_block(text)
+    if raw_block is None:
+        return {}, f"no ```{_JUDGE_FENCE} block found"
+    records, error = _decode_judge_records(raw_block)
+    if error:
+        return {}, error
     out = {}
-    for record in records if isinstance(records, list) else []:
-        if not isinstance(record, dict):
-            continue
-        claim_id = str(record.get("id", "")).strip().lower()
+    for record in records:
+        claim_id = str(record.get("id") or record.get("claim_id") or "").strip().lower()
+        if claim_id.isdigit():
+            claim_id = f"c{claim_id}"
         verdict = str(record.get("verdict", "")).strip().upper()
         if claim_id and verdict in VERDICTS:
             out[claim_id] = (verdict, str(record.get("reason", ""))[:300])

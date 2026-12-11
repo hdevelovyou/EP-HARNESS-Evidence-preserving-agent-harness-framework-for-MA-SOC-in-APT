@@ -265,8 +265,40 @@ class InlineECH:
 
     # ---------------------------------------------------------------- semantic evidence verification
     def semantic_review(self, task_id: str) -> SemanticReport:
-        """Rule layer on the latest gate-accepted FINDING: one verdict per claim, no LLM call."""
-        return self.semantic.check(self._latest[(task_id, "FINDING")])
+        """Rule layer on the latest gate-accepted FINDING: one verdict per claim, no LLM call.
+
+        Unchanged claims carried forward in a targeted revision keep their prior
+        completed judge verdict so re-judging only evaluates newly revised claims.
+        """
+        finding = self._latest[(task_id, "FINDING")]
+        report = self.semantic.check(finding)
+        if not finding.supersedes or finding.supersedes not in self._semantic_reports:
+            return report
+        kept_ids = set(finding.metadata.get("kept") or ())
+        if not kept_ids:
+            return report
+        prev_finding = self.ledger.capsule(finding.supersedes)
+        prev_report = self._semantic_reports[finding.supersedes]
+        if prev_finding is None:
+            return report
+        merged = []
+        for v in report.verdicts:
+            if v.claim_id in kept_ids:
+                cur_claim = finding.claim(v.claim_id)
+                old_claim = prev_finding.claim(v.claim_id)
+                old_v = prev_report.verdict(v.claim_id)
+                if (
+                    cur_claim is not None
+                    and old_claim is not None
+                    and old_v is not None
+                    and old_v.decided_by == "judge"
+                    and (cur_claim.text, cur_claim.level, cur_claim.event_ids)
+                    == (old_claim.text, old_claim.level, old_claim.event_ids)
+                ):
+                    merged.append(replace(old_v, ref=claim_ref(finding.capsule_id, v.claim_id)))
+                    continue
+            merged.append(v)
+        return SemanticReport(finding.capsule_id, merged)
 
     def judge_items(self, task_id: str, report: SemanticReport) -> list[dict]:
         """What the Verifier's judge call sees: only the claims the rules found SUPPORTED, with their events."""
@@ -617,7 +649,11 @@ class InlineECH:
         """Targeted retry message for the Analyst: each failing claim, its problem, and parent refs it may cite."""
         capsule = self.latest_analysis()
         reasons = {s.claim_id: f"{s.signal}: {s.reason}" for s in signals}
-        refs = [(item["ref"], item["text"]) for claims in self.verified_claims().values() for item in claims]
+        refs = []
+        for claims in self.verified_claims().values():
+            for item in claims:
+                ev_part = f" ({', '.join(item['event_ids'])})" if item.get("event_ids") else ""
+                refs.append((item["ref"], f"[{item['level']}]{ev_part} {item['text']}"))
         lines = ["Revise ONLY the analysis claims below; keep their ids. Every other claim is kept as written."]
         if not decision.revise:
             return "Re-emit the claims of your analysis as one evidence_claims block, parent claims first."

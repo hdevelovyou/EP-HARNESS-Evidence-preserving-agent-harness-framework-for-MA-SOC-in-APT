@@ -28,6 +28,8 @@ ledger, so they count toward provenance but not toward reference validity.
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
+import re
 
 from .adapters.masoc import (
     claims_from_text,
@@ -43,6 +45,7 @@ from .semantic import SemanticVerifier
 
 MEASUREMENT_VERSION = "measure-1"
 _UNSUPPORTED = ("UNRELATED", "INSUFFICIENT", "CONTRADICTED")
+_PARENT_REF_RE = re.compile(r"^CAP-([A-Za-z0-9_]+)-(?:VERIFIED|FINDING)(?:-a\d+)?#(c\d+)$", re.IGNORECASE)
 
 
 def _metrics(claims_with_verdicts) -> dict:
@@ -68,11 +71,22 @@ def _metrics(claims_with_verdicts) -> dict:
 
 
 class _Instrument:
-    def __init__(self, evidence_store: dict):
+    def __init__(self, evidence_store: dict, verified_claims: dict[str, list[dict]] | None = None):
         self.ledger = ledger_from_evidence_store(evidence_store)
         self.obs_index = observable_index(evidence_store)
         self.verifier = SemanticVerifier(self.ledger)
         self.sources: Counter = Counter()
+        self._parent_events_by_ref: dict[str, tuple[str, ...]] = {}
+        self._parent_events_by_task_claim: dict[tuple[str, str], tuple[str, ...]] = {}
+        for task_id, items in (verified_claims or {}).items():
+            for item in items or ():
+                ref = str(item.get("ref", "")).strip()
+                eids = tuple(str(e) for e in (item.get("event_ids") or ()) if e)
+                if ref and eids:
+                    self._parent_events_by_ref[ref] = eids
+                    match = _PARENT_REF_RE.match(ref)
+                    if match:
+                        self._parent_events_by_task_claim[(match.group(1).upper(), match.group(2).lower())] = eids
 
     def _refs(self, claim) -> tuple[int, int]:
         refs = list(claim.event_ids) + list(claim.artifact_ids)
@@ -80,15 +94,44 @@ class _Instrument:
         valid += sum(1 for a in claim.artifact_ids if self.ledger.has_artifact(a))
         return valid, len(refs)
 
-    def _check(self, capsule_id: str, kind: str, claims) -> list:
-        capsule = Capsule(capsule_id, kind, "MEASURE", "hunter", "verifier", tuple(claims))
-        return [(c, self.verifier.check_claim(capsule, c), *self._refs(c)) for c in capsule.claims]
+    def _resolve_parent_events(self, parent_refs) -> tuple[str, ...]:
+        events: list[str] = []
+        seen: set[str] = set()
+        for raw_ref in parent_refs or ():
+            ref = str(raw_ref).strip()
+            eids = self._parent_events_by_ref.get(ref)
+            if not eids:
+                match = _PARENT_REF_RE.match(ref)
+                if match:
+                    eids = self._parent_events_by_task_claim.get((match.group(1).upper(), match.group(2).lower()))
+            for eid in eids or ():
+                if eid not in seen and self.ledger.has_event(eid):
+                    seen.add(eid)
+                    events.append(eid)
+        return tuple(events)
 
-    def finding(self, task_id: str, output: str) -> list:
+    def _check(self, capsule_id: str, kind: str, claims, *, resolve_parents: bool = False) -> list:
+        capsule = Capsule(capsule_id, kind, "MEASURE", "hunter", "verifier", tuple(claims))
+        out = []
+        for c in capsule.claims:
+            eval_claim = c
+            if resolve_parents and not c.event_ids and c.parent_claims and c.level in ("OBSERVED", "INFERRED"):
+                inherited = self._resolve_parent_events(c.parent_claims)
+                if inherited:
+                    eval_claim = replace(c, event_ids=inherited)
+            out.append((c, self.verifier.check_claim(capsule, eval_claim), *self._refs(c)))
+        return out
+
+    def finding(self, task_id: str, output: str, *, is_verified: bool = False) -> list:
         body, audit = split_tool_audit(output)
         artifact_ids = register_tool_artifacts(self.ledger, task_id, audit)
         claims, source = finding_claims(body, self.obs_index, audit, artifact_ids)
         self.sources[f"findings:{source}"] += 1
+        if is_verified:
+            t_key = str(task_id).strip().upper()
+            for c in claims:
+                if c.claim_id and c.event_ids:
+                    self._parent_events_by_task_claim.setdefault((t_key, c.claim_id.lower()), tuple(c.event_ids))
         return self._check(f"CAP-M-{task_id}-FINDING", "FINDING", claims)
 
     def text(self, name: str, text: str) -> list:
@@ -98,17 +141,22 @@ class _Instrument:
         else:
             claims, source = claims_from_text(text, self.obs_index, []), "heuristic"
         self.sources[f"{name}:{source}"] += 1
-        return self._check(f"CAP-M-{name.upper()}", "ANALYSIS", claims)
+        return self._check(f"CAP-M-{name.upper()}", "ANALYSIS", claims, resolve_parents=(name == "analysis"))
 
 
 def measure_run(evidence_store: dict, final_results: list[dict], analysis_text: str = "",
-                report_text: str = "") -> dict:
-    instrument = _Instrument(evidence_store)
+                report_text: str = "", verified_claims: dict[str, list[dict]] | None = None) -> dict:
+    instrument = _Instrument(evidence_store, verified_claims=verified_claims)
     all_findings, forwarded = [], []
     for item in final_results:
-        checked = instrument.finding(str(item.get("task_id", "")), str(item.get("result", "") or ""))
+        is_ver = item.get("status") == "Verified"
+        checked = instrument.finding(
+            str(item.get("task_id", "")),
+            str(item.get("result", "") or ""),
+            is_verified=is_ver,
+        )
         all_findings += checked
-        if item.get("status") == "Verified":
+        if is_ver:
             forwarded += checked
     return {
         "version": MEASUREMENT_VERSION,

@@ -1298,7 +1298,13 @@ def _execute_agent_runtime(
             print(f"[Reporter] Final report sealed at: {os.path.abspath(report_path)}")
 
             # Same deterministic instrument for every configuration (no model), after the report is sealed.
-            measurement = measure_run(evidence_store, final_results, ungated_analysis, report_str)
+            measurement = measure_run(
+                evidence_store,
+                final_results,
+                ungated_analysis,
+                report_str,
+                verified_claims=ech.verified_claims() if ech is not None else None,
+            )
             with open(os.path.join(run_dir, "ech_measurement.json"), "w", encoding="utf-8") as f:
                 json.dump(measurement, f, ensure_ascii=False, indent=2)
 

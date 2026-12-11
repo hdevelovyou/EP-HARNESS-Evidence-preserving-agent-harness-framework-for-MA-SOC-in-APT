@@ -318,7 +318,9 @@ class ContractGate:
         if contract is not None and contract.requires_parents and not capsule.parent_capsules:
             out.append(Violation("R1", "missing_parents", f"{capsule.kind} must build on accepted capsules"))
         for index, claim in enumerate(capsule.claims):
-            if claim.level == "OBSERVED" and not claim.event_ids:
+            parents = [p for ref in claim.parent_claims if (p := self._parent_claim(capsule, ref)) is not None]
+            has_observed_parent_events = any(p.level == "OBSERVED" and p.event_ids for p in parents)
+            if claim.level == "OBSERVED" and not claim.event_ids and not has_observed_parent_events:
                 out.append(Violation("R1", "unanchored_observation", "OBSERVED claim cites no event", index))
             if claim.level == "INFERRED" and not claim.event_ids and not claim.parent_claims:
                 out.append(
@@ -345,6 +347,9 @@ class ContractGate:
                 parent = self._parent_claim(capsule, ref)
                 if parent is not None:
                     haystacks.append(anchor_form("\n".join((parent.text, *parent.observables))))
+                    for p_event in parent.event_ids:
+                        if self.ledger.has_event(p_event):
+                            haystacks.append(anchor_form(self.ledger.event_text(p_event)))
             for observable in claim.observables:
                 needle = anchor_form(observable)
                 if needle and not any(needle in h for h in haystacks):

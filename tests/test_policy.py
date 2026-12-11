@@ -314,3 +314,66 @@ def test_analysis_with_only_a_fabricated_parent_costs_no_call():
     assert calls == {"rerun": 0, "revise": []} and policy.budget.used_calls == {}
     # c2 (fabricated parent) is gone; the c3 line has no claim record here, so it is narrative and passes as is.
     assert result.for_reporter == "## Findings\n- csc.exe compiled tmseiddy.dll\n- csc.exe dropped evil.dll in the temp folder"
+
+
+def test_analysis_observed_claim_inherits_observed_parent_anchoring_and_measures_ucr():
+    from ep_harness.measurement import measure_run
+
+    harness, policy = verified_ech(), AdaptivePolicy(Budget(task_retries=1))
+    obs_analysis = (
+        "## Findings\n- csc.exe created the file tmseiddy.dll [c1]\n"
+        "```evidence_claims\n"
+        + json.dumps([{
+            "id": "c1",
+            "parent_claims": ["CAP-T7-VERIFIED-a1#c1"],
+            "evidence": [],
+            "observables": ["tmseiddy.dll"],
+            "level": "OBSERVED",
+            "text": "csc.exe created the file tmseiddy.dll",
+        }])
+        + "\n```"
+    )
+    calls, rerun, revise = analyst_stub([])
+    result = run_analysis(harness, policy, obs_analysis, analyst_rerun=rerun, analyst_revise=revise)
+    assert result.accepted and calls == {"rerun": 0, "revise": []}
+    m = measure_run(
+        _CACHE["store"],
+        [{"task_id": "T7", "status": "Verified", "result": hunter_output(block([GOOD]), TOOLS)}],
+        analysis_text=obs_analysis,
+        report_text=result.for_reporter,
+        verified_claims=harness.verified_claims(),
+    )
+    assert m["analysis"]["unsupported_claim_rate"] == 0.0
+    assert m["analysis"]["verdicts"] == {"SUPPORTED": 1}
+
+
+def test_judge_extra_data_and_kept_claims_are_not_rejudged():
+    from ep_harness.semantic import parse_judge_verdicts
+
+    messy_judge = (
+        '```claim_verdicts\n[{"id": "c1", "verdict": "SUPPORTED", "reason": "ok"}]\n'
+        "Note: extra commentary after the JSON list.\n```"
+    )
+    verdicts, err = parse_judge_verdicts(messy_judge)
+    assert not err and verdicts["c1"][0] == "SUPPORTED"
+
+    harness, policy = ech(), AdaptivePolicy(Budget(task_retries=1))
+    judged_batches = []
+
+    def tracking_judge(task_name, items):
+        judged_batches.append([item["id"] for item in items])
+        return "```claim_verdicts\n" + json.dumps([{"id": i["id"], "verdict": "SUPPORTED"} for i in items]) + "\n```"
+
+    from ep_harness.policy_runner import run_task
+    res = run_task(
+        {"id": "T7", "name": "Infrastructure Extraction"},
+        harness,
+        policy,
+        hunter_run=lambda fb: hunter_output(block([GOOD, THIN]), TOOLS),
+        hunter_revise=lambda req, cj: "```evidence_claims\n" + json.dumps([FIXED]) + "\n```",
+        judge=tracking_judge,
+        semantic=True,
+    )
+    assert res.status == "Verified"
+    # Attempt 1 judged c1; Attempt 2 must ONLY judge the newly revised c2, never re-judging kept c1!
+    assert judged_batches == [["c1"], ["c2"]]
