@@ -196,6 +196,11 @@ def main(argv=None) -> int:
             print(f"[experiment] provider quota exhausted: stopped with {left} run(s) left. Run the same command "
                   f"again (same --name {args.name}) once the quota resets; finished runs are skipped.")
             return QUOTA_EXIT
+        if code != 0:
+            left = len(experiment["runs"]) - index
+            print(f"[experiment] ERROR: {run['run_name']} exited with non-zero code {code} "
+                  f"({left} run(s) unfinished; summary aborted so stale runs are not misreported).")
+            return code if code > 0 else 1
     print(f"Done. Summarize with: python -m ep_harness.experiments summarize --name {args.name}")
     return 0
 

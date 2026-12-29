@@ -8,6 +8,7 @@ from src.domain_pack import load_domain_pack
 
 
 _IP_PATTERN = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+_PS_POLICY_TEST_FRAGMENT_RE = re.compile(r"^_[a-z0-9]{8}\.[a-z0-9]{3}\.ps1$", re.IGNORECASE)
 
 
 class IOCCurator:
@@ -55,7 +56,7 @@ class IOCCurator:
         ]
         ext_expr = "|".join(file_exts) if file_exts else "exe|dll|bat|cmd|ps1|txt"
         self.file_pattern = re.compile(
-            rf"\b[^\s\\/:*?\"<>|]+\.(?:{ext_expr})\b",
+            rf"(?<![A-Za-z0-9_.-])[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:{ext_expr})\b",
             re.IGNORECASE,
         )
 
@@ -185,7 +186,7 @@ class IOCCurator:
         _, extension = os.path.splitext(lowered)
         if not lowered or extension not in self.suspicious_file_extensions:
             return False
-        if lowered.startswith("__psscriptpolicytest_"):
+        if lowered.startswith("__psscriptpolicytest_") or _PS_POLICY_TEST_FRAGMENT_RE.match(lowered):
             return False
         if lowered in {"cmd.exe", "powershell.exe"}:
             return lowered in text

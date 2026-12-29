@@ -1,0 +1,128 @@
+{
+  "harness_sha256": "4d446ef940373089",
+  "elapsed_seconds": 176.41,
+  "rq3_fault_injection": {
+    "rate_10pct__L2_static_task_retry": {
+      "fault_rate_pct": 10,
+      "mode": "L2_static_task_retry",
+      "campaigns_evaluated": 50,
+      "wcr_mean": 1.0,
+      "vtsr_mean": 0.8582,
+      "vcpr_mean": 0.8575,
+      "recovery_success_rate": 0.6361,
+      "mean_retries_per_wf": 3.62,
+      "token_amplification": 1.382,
+      "mean_harness_recovery_ms": 1192.3,
+      "invariant_violations": 0
+    },
+    "rate_10pct__Full_adaptive_claim_recovery": {
+      "fault_rate_pct": 10,
+      "mode": "Full_adaptive_claim_recovery",
+      "campaigns_evaluated": 50,
+      "wcr_mean": 1.0,
+      "vtsr_mean": 1.0,
+      "vcpr_mean": 1.0,
+      "recovery_success_rate": 1.0,
+      "mean_retries_per_wf": 2.52,
+      "token_amplification": 1.053,
+      "mean_harness_recovery_ms": 1654.8,
+      "invariant_violations": 0
+    },
+    "rate_20pct__L2_static_task_retry": {
+      "fault_rate_pct": 20,
+      "mode": "L2_static_task_retry",
+      "campaigns_evaluated": 50,
+      "wcr_mean": 0.82,
+      "vtsr_mean": 0.6316,
+      "vcpr_mean": 0.6306,
+      "recovery_success_rate": 0.4112,
+      "mean_retries_per_wf": 5.82,
+      "token_amplification": 1.654,
+      "mean_harness_recovery_ms": 991.3,
+      "invariant_violations": 0
+    },
+    "rate_20pct__Full_adaptive_claim_recovery": {
+      "fault_rate_pct": 20,
+      "mode": "Full_adaptive_claim_recovery",
+      "campaigns_evaluated": 50,
+      "wcr_mean": 1.0,
+      "vtsr_mean": 1.0,
+      "vcpr_mean": 1.0,
+      "recovery_success_rate": 1.0,
+      "mean_retries_per_wf": 3.82,
+      "token_amplification": 1.083,
+      "mean_harness_recovery_ms": 1769.9,
+      "invariant_violations": 0
+    }
+  },
+  "rq4_concurrency_scaling": {
+    "concurrency_1": {
+      "concurrent_workflows": 1,
+      "trials": 10,
+      "total_workflows_executed": 10,
+      "wcr": 1.0,
+      "throughput_workflows_per_sec": 0.51,
+      "throughput_capsules_per_sec": 7.4,
+      "workflow_harness_ms_p50": 2165.6,
+      "workflow_harness_ms_p95": 2346.9,
+      "per_task_handoff_ms_p50": 219.0,
+      "per_task_handoff_ms_p95": 354.98,
+      "mean_ledger_kb": 619.0,
+      "deterministic_verified_counts": [
+        5,
+        10
+      ]
+    },
+    "concurrency_2": {
+      "concurrent_workflows": 2,
+      "trials": 10,
+      "total_workflows_executed": 20,
+      "wcr": 1.0,
+      "throughput_workflows_per_sec": 0.76,
+      "throughput_capsules_per_sec": 11.4,
+      "workflow_harness_ms_p50": 2419.8,
+      "workflow_harness_ms_p95": 5374.0,
+      "per_task_handoff_ms_p50": 254.74,
+      "per_task_handoff_ms_p95": 649.38,
+      "mean_ledger_kb": 619.0,
+      "deterministic_verified_counts": [
+        5,
+        10
+      ]
+    },
+    "concurrency_4": {
+      "concurrent_workflows": 4,
+      "trials": 10,
+      "total_workflows_executed": 40,
+      "wcr": 1.0,
+      "throughput_workflows_per_sec": 1.16,
+      "throughput_capsules_per_sec": 17.4,
+      "workflow_harness_ms_p50": 3054.4,
+      "workflow_harness_ms_p95": 4422.1,
+      "per_task_handoff_ms_p50": 390.8,
+      "per_task_handoff_ms_p95": 623.91,
+      "mean_ledger_kb": 619.0,
+      "deterministic_verified_counts": [
+        5,
+        10
+      ]
+    },
+    "concurrency_8": {
+      "concurrent_workflows": 8,
+      "trials": 10,
+      "total_workflows_executed": 80,
+      "wcr": 1.0,
+      "throughput_workflows_per_sec": 1.85,
+      "throughput_capsules_per_sec": 27.7,
+      "workflow_harness_ms_p50": 3965.5,
+      "workflow_harness_ms_p95": 4962.9,
+      "per_task_handoff_ms_p50": 457.86,
+      "per_task_handoff_ms_p95": 768.33,
+      "mean_ledger_kb": 619.0,
+      "deterministic_verified_counts": [
+        5,
+        10
+      ]
+    }
+  }
+}

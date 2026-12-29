@@ -377,3 +377,137 @@ def test_judge_extra_data_and_kept_claims_are_not_rejudged():
     assert res.status == "Verified"
     # Attempt 1 judged c1; Attempt 2 must ONLY judge the newly revised c2, never re-judging kept c1!
     assert judged_batches == [["c1"], ["c2"]]
+
+
+def test_synced_hunter_output_and_wildcard_anchors_and_mitre_table_gate():
+    from ep_harness.measurement import measure_run
+
+    harness, policy = ech(), AdaptivePolicy(Budget(task_retries=1))
+    agents = Agents(
+        [hunter_output(block([GOOD, THIN, FAKE]), TOOLS)],
+        revisions=["```evidence_claims\n" + json.dumps([FIXED]) + "\n```"],
+    )
+    result = agents.run(harness, policy)
+    assert result.status == "Verified"
+    # Fabricated event-9999 (FAKE) was removed and THIN was updated to FIXED in TaskResult.hunter_output!
+    assert "event-9999" not in result.hunter_output and "event-14" in result.hunter_output
+
+    wildcard_claim = {
+        "id": "c1",
+        "evidence": ["event-2"],
+        "observables": [],
+        "tools": ["rex_tool"],
+        "level": "OBSERVED",
+        "text": "A __PSScriptPolicyTest_*.ps1 file was created in Temp by powershell.exe.",
+    }
+    m = measure_run(
+        _CACHE["store"],
+        [{"task_id": "T7", "status": "Verified", "result": hunter_output(block([wildcard_claim]), TOOLS)}],
+    )
+    assert m["findings"]["irrelevant_citation_rate"] == 0.0
+
+    table_analysis = (
+        "## 4. MITRE ATT&CK Mapping\n\n"
+        "| Technique ID | Technique Name | Tactic | Evidence | Confidence |\n"
+        "|---|---|---|---|---|\n"
+        "| T1003.001 | LSASS Memory | Credential Access | xordump (event-35) | High |\n"
+        "| T1003.003 | NTDS | Credential Access | ntds dump (event-35) | Medium |\n"
+        "| T1090.002 | External Proxy | Command and Control | speculative proxy intent | Medium |\n"
+        + "\n```evidence_claims\n"
+        + json.dumps([{
+            "id": "c1",
+            "parent_claims": ["CAP-T7-VERIFIED-a1#c1"],
+            "evidence": [],
+            "level": "INFERRED",
+            "text": "csc.exe compiled tmseiddy.dll",
+        }])
+        + "\n```"
+    )
+    outcome = harness.analyst_handoff(table_analysis)
+    gated_md = harness.analysis_for_reporter(table_analysis, outcome)
+    assert "| T1003.001 |" in gated_md and "| High |" in gated_md
+    assert "| T1003.003 |" in gated_md and "| Medium |" in gated_md  # multi-sibling with valid event preserved!
+    assert "T1090.002" in gated_md and "Weak (withheld by ECH: cites no valid ledger event)" in gated_md
+
+
+def test_ioc_curator_clean_regex_and_ech_report_invariants():
+    from src.ioc_curator import IOCCurator
+
+    curator = IOCCurator()
+    noisy_analyst = (
+        "Mermaid chain: c1[cmd.exe] --> ps1[powershell.exe] and child-of-`tor.exe` plus "
+        "`splunkd.exe`→`cmd.exe`→`updater.exe` and temp fragments _1v5k2vgg.f45.ps1, _zuqxpk2j.3b2.ps1, "
+        "plus real payload art.jse and xordump.exe."
+    )
+    curated = curator.curate(_CACHE["store"], [], noisy_analyst)
+    all_values = {r["value"] for r in curated["records"]}
+    assert not any("[" in v or "→" in v or "`" in v for v in all_values)
+    assert "_1v5k2vgg.f45.ps1" not in all_values and "_zuqxpk2j.3b2.ps1" not in all_values
+    assert "art.jse" in all_values and "xordump.exe" in all_values
+
+    harness = ech()
+    # S23 event-19 has Sysmon EID 1 image=updater.exe with originalFileName=PowerShell.EXE
+    assert harness._shell_aliases.get("updater.exe") == "powershell.exe"
+
+    analyst_md = (
+        "## 4. MITRE ATT&CK Mapping\n\n"
+        "| Technique ID | Technique Name | Tactic | Evidence | Confidence |\n"
+        "|---|---|---|---|---|\n"
+        "| T1135 | Network Share Discovery | Discovery | event-26 (SharpShares.exe) | High |\n"
+        "| T1087.001 | Local Account | Discovery | event-57 (wazuh-agent.exe) | Low |\n\n"
+        "### TTP Hypothesis Promotion Table\n\n"
+        "| Candidate ID | Source | Decision | Evidence Phrase/Event | Rationale |\n"
+        "|---|---|---|---|---|\n"
+        "| T1135 | Hunter/Graph | **Promote** | event-26 | AD share enumeration |\n"
+        "| T1087.001 | Hunter/Graph | **Promote** | event-57 | Benign SIEM inventory |\n"
+    )
+    gated_analyst, demoted = harness._gate_mitre_tables(analyst_md)
+    assert demoted == ["T1087.001"]
+    assert gated_analyst.count("Weak (withheld by ECH: low-confidence hypothesis)") == 2
+
+    raw_report = (
+        "## 4. MITRE ATT&CK Summary\n\n"
+        "| Technique ID | Technique Name | Tactic | Evidence | Confidence |\n"
+        "|---|---|---|---|---|\n"
+        "| T1135 | Network Share Discovery | Discovery | event-26 | High |\n"
+        "| T1546.004 | Unix Shell Configuration Modification | Persistence | event-46 | Low |\n\n"
+        "## 7. Indicators of Compromise\n\n"
+        "| Type | Value | Classification | Evidence |\n"
+        "|---|---|---|---|\n"
+        "| Process | `updater.exe` | Suspicious | event-19 |\n"
+        "| Process | `SharpShares.exe` | Suspicious | event-26 |\n\n"
+        "## 8. Appendix: Benchmark Expected Artifacts Summary\n\n"
+        "proc: cmd.exe, powershell.exe, splunkd.exe, xordump.exe, SharpShares.exe, tor.exe, updater.exe\n"
+        "file: art.jse, lsass-xordump.XTID02.dmp, C:\\inetpub\\wwwroot\n"
+        "net: 172.31.234.82\n"
+    )
+    sealed = harness.report_for_output(raw_report)
+    # Section 7 keeps updater.exe verbatim, while Section 8 proc: prunes only splunkd.exe & duplicate shell alias updater.exe (preserving SharpShares.exe & tor.exe!)
+    assert "| Process | `updater.exe` | Suspicious | event-19 |" in sealed
+    assert "proc: cmd.exe, powershell.exe, xordump.exe, SharpShares.exe, tor.exe\n" in sealed
+    assert "Weak (withheld by ECH: low-confidence hypothesis)" in sealed
+
+
+def test_ech_prunes_irrelevant_citations_and_syncs_held_hypothesis_claims():
+    from ep_harness.measurement import measure_run
+
+    harness, policy = ech(), AdaptivePolicy(Budget(task_retries=0))
+    # GOOD cites event-9 (relevant to csc.exe/tmseiddy.dll) PLUS unrelated event-1 (schtasks)!
+    good_with_trailing_noise = dict(GOOD, evidence=["event-9", "event-1"])
+    broad_session_claim = {
+        "id": "c2",
+        "evidence": ["event-1", "event-2", "event-9"],
+        "observables": ["DESKTOP-FMI6MML\\maryam"],
+        "tools": ["rex_tool"],
+        "level": "OBSERVED",
+        "text": "All events run on DESKTOP-FMI6MML under user DESKTOP-FMI6MML\\maryam.",
+    }
+    agents = Agents(
+        [hunter_output(block([good_with_trailing_noise, broad_session_claim]), TOOLS)],
+        judge_verdict=lambda item: "SUPPORTED" if item["id"] == "c1" else "INSUFFICIENT",
+    )
+    result = agents.run(harness, policy)
+    assert result.status == "Verified"
+    m = measure_run(_CACHE["store"], [{"task_id": "T7", "status": "Verified", "result": result.hunter_output}])
+    assert m["findings"]["irrelevant_citation_rate"] == 0.0
+    assert m["findings"]["unsupported_claim_rate"] == 0.0

@@ -45,6 +45,15 @@ def test_rate_limit_errors_are_recognised_by_type_and_message():
     assert limit_reason(Exception(PER_MINUTE)) == "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"
     assert limit_reason(Exception("429  too   many")) == "429 too many"
 
+    # Transient network drops AND HTTP 402 insufficient balance wait & retry (giving user time to top up!)
+    class APIConnectionError(Exception):
+        pass
+
+    conn_err = APIConnectionError("Connection error.")
+    assert is_rate_limit(conn_err) and not is_daily_quota(conn_err)
+    bal_err = Exception("Error code: 402 - {'error': {'message': 'Insufficient Balance', 'code': 'insufficient_balance_error'}}")
+    assert is_rate_limit(bal_err) and not is_daily_quota(bal_err)
+
 
 def test_guard_waits_then_succeeds_without_spending_retries():
     slept, attempts = [], []
@@ -234,3 +243,28 @@ def test_runner_skips_finished_runs_and_stops_on_quota(tmp_path):
     assert code == experiments.QUOTA_EXIT
     assert launched == ["T_B1_structured_capsule_S23_r2"]          # r1 skipped, stopped after r2
     assert experiments._run_dir(runs, "T_B1_structured_capsule_S23_r2") is None
+
+
+def test_runner_stops_and_returns_nonzero_on_crashed_subprocess(tmp_path):
+    from ep_harness import experiments
+
+    runs = tmp_path / "runs"
+    launched = []
+
+    def fake_crash(command, env=None, check=False):
+        launched.append(command[command.index("--run-name") + 1])
+        return types.SimpleNamespace(returncode=-1073741819)  # Windows 0xC0000005 access violation
+
+    original = experiments.subprocess.run
+    experiments.subprocess.run = fake_crash
+    try:
+        code = experiments.main([
+            "run", "--name", "T", "--configs", "Full_ep_harness", "--scenarios", "S23",
+            "--repeats", "2", "--execute", "--out", str(tmp_path / "exp"),
+            "--runs", str(runs),
+        ])
+    finally:
+        experiments.subprocess.run = original
+    assert code == 1
+    assert launched == ["T_Full_ep_harness_S23_r1"]  # r2 must not launch after r1 crashes
+

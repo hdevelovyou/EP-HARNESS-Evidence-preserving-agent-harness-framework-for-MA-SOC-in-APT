@@ -23,6 +23,7 @@ Thumbs.db
 # Runtime Outputs & Scratch
 runs/
 eval_reports/
+src/chroma_db/*.npz
 soc_hunt_results.json
 soc_hunt_result.json
 FINAL_REPORT_SOC.md

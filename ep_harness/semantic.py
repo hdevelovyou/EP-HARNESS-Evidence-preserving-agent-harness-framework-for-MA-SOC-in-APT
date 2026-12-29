@@ -69,7 +69,7 @@ _CLAIM_PATTERNS = [
     re.compile(r"\b(?:[a-f0-9]{64}|[a-f0-9]{40}|[a-f0-9]{32})\b"),                           # hashes
     re.compile(r"[a-z]:\\[^\s\"'<>|,;]+"),                                                   # windows paths
     re.compile(r"\bhk(?:lm|cu|ey_local_machine|ey_current_user)\\[^\s\"',;]+"),              # registry keys
-    re.compile(r"[\w$.-]+\.(?:" + "|".join(_FILE_EXT) + r")\b"),                             # file names
+    re.compile(r"[\w$*.-]+\.(?:" + "|".join(_FILE_EXT) + r")\b"),                            # file names (incl. glob *)
     re.compile(r"\b(?:[a-z0-9-]+\[?\.\]?)+(?:" + "|".join(_TLD) + r")\b"),                   # domains
     re.compile(r"\b(?=[a-z0-9-]*\d)[a-z]{2,}[a-z0-9]*-[a-z0-9-]{2,}\b"),                     # host-like: ws-fin-014
 ]
@@ -79,7 +79,7 @@ _CLAIM_BEHAVIOUR = {
     "process": r"spawn|launch|execut|\bran\b|started|process creat|child process|command line|invok",
     "network": r"connect|beacon|\bc2\b|outbound|inbound|egress|ingress|traffic|\bport\b|\btcp\b|\bhttps?\b",
     "dns": r"\bdns\b|resolv|lookup|quer(y|ied)",
-    "file": r"dropp|\bwr(ote|itten|ites)\b|file creat|creat\w* (a |the )?file|saved|staged|deleted file|modified file",
+    "file": r"dropp|\bwr(ote|itten|ites)\b|files? (?:(?:was|were) )?creat|creat\w* (?:a |the )?files?|saved|staged|deleted file|modified file",
     "registry": r"registry|run key|\bhklm\b|\bhkcu\b|reg add",
     "auth": r"logon|log(ged)? ?in\b|authenticat|credential|kerberos|\bntlm\b",
     "scheduled_task": r"scheduled task|schtasks|task scheduler",
@@ -209,12 +209,27 @@ def mentions(text: str, anchor: str) -> bool:
 _NOT_ANCHORS = {"sha-256", "sha-1", "md-5", "utf-8", "base-64", "x86-64", "win-32", "win-64", "ipv-4", "ipv-6"}
 
 
+def _anchor_in_text(anchor: str, haystack: str) -> bool:
+    """Exact substring check, or glob prefix/suffix match when the claim uses a wildcard pattern (e.g. foo_*.ps1)."""
+    if "*" not in anchor:
+        return anchor in haystack
+    stripped = anchor.replace("*", "")
+    if len(stripped) < _MIN_ANCHOR_LEN:
+        return False
+    parts = [re.escape(p) for p in anchor.split("*")]
+    pattern = r"[^\s\"'<>|,;\\]*".join(parts)
+    return re.search(pattern, haystack) is not None
+
+
 def claim_anchors(claim: Claim) -> set[str]:
     text = claim.text.lower()
     anchors = {_normalise(o) for o in claim.observables if o.strip()}
     for pattern in _CLAIM_PATTERNS:
         anchors |= {_normalise(m.group(0)) for m in pattern.finditer(text)}
-    return {a for a in anchors if len(a) >= _MIN_ANCHOR_LEN and a not in _NOT_ANCHORS}
+    return {
+        a for a in anchors
+        if len(a.replace("*", "").lstrip(".")) >= _MIN_ANCHOR_LEN and a not in _NOT_ANCHORS
+    }
 
 
 def claim_behaviour(text: str) -> set[str]:
@@ -334,11 +349,13 @@ class SemanticVerifier:
         return claim_anchors(claim) | known
 
     def is_trivial(self, anchor: str) -> bool:
+        if "*" in anchor:
+            return False
         event_ids = self.ledger.event_ids()
         if len(event_ids) < _MIN_EVENTS_FOR_DF:
             return False
         if anchor not in self._df:
-            hits = sum(1 for e in event_ids if anchor in self.ledger.event_text(e))
+            hits = sum(1 for e in event_ids if _anchor_in_text(anchor, self.ledger.event_text(e)))
             self._df[anchor] = hits / len(event_ids)
         return self._df[anchor] > self.trivial_df
 
@@ -366,7 +383,7 @@ class SemanticVerifier:
         for event_id in cited:
             event_text = self.ledger.event_text(event_id)
             event_anchors = set().union(*self.entities(event_id).values()) if self.entities(event_id) else set()
-            shared = {a for a in anchors if a in event_text} | {a for a in event_anchors if mentions(text, a)}
+            shared = {a for a in anchors if _anchor_in_text(a, event_text)} | {a for a in event_anchors if mentions(text, a)}
             shared_specific = {a for a in shared if not self.is_trivial(a)}
             same_kind = bool(behaviour & event_behaviour(self._payload(event_id)))
             if shared_specific or (same_kind and (shared or not anchors)):
@@ -396,7 +413,7 @@ class SemanticVerifier:
             return verdict
 
         covered = "\n".join(self.ledger.event_text(e) for e in relevant)
-        verdict.missing = sorted(a for a in specific if a not in covered)
+        verdict.missing = sorted(a for a in specific if not _anchor_in_text(a, covered))
         gaps = []
         if verdict.missing:
             gaps.append(f"not in the relevant events: {', '.join(verdict.missing)}")

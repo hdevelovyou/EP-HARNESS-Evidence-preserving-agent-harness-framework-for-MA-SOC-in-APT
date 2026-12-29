@@ -79,7 +79,8 @@ def run_task(task: dict, ech, policy: AdaptivePolicy, *, hunter_run, hunter_revi
                 outcome = ech.filter_finding(task_id, decision.reject, decision.reason)
                 continue
             ech.record_policy_outcome(task_id, decision)
-            return TaskResult(STATUS_BY_ACTION[decision.action], output, decision.reason,
+            synced = ech.synced_hunter_output(task_id, output) if hasattr(ech, "synced_hunter_output") else output
+            return TaskResult(STATUS_BY_ACTION[decision.action], synced, decision.reason,
                               policy.state(task_id).decisions)
 
         # ---------------- the gate accepted: semantic review, or the Verifier's verdict
@@ -111,11 +112,12 @@ def run_task(task: dict, ech, policy: AdaptivePolicy, *, hunter_run, hunter_revi
                 continue
 
         ech.record_policy_outcome(task_id, decision)
+        synced = ech.synced_hunter_output(task_id, output) if hasattr(ech, "synced_hunter_output") else output
         if decision.action == "ACCEPT":
             verified = ech.verifier_handoff(task_id)
             status = "Verified" if verified.accepted else "Gate_Blocked"
-            return TaskResult(status, output, decision.reason, policy.state(task_id).decisions)
-        return TaskResult(STATUS_BY_ACTION[decision.action], output, decision.reason,
+            return TaskResult(status, synced, decision.reason, policy.state(task_id).decisions)
+        return TaskResult(STATUS_BY_ACTION[decision.action], synced, decision.reason,
                           policy.state(task_id).decisions)
 
     return TaskResult("Unresolved", output, "step limit reached", policy.state(task_id).decisions)

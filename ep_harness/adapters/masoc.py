@@ -26,7 +26,28 @@ from ..metrics import summarize
 
 _AUDIT_MARKER = "Tool Execution Audit:"
 _EVENT_REF = re.compile(r"\bevent-\d+\b")
+_EVENT_SHORTHAND_SPAN = re.compile(
+    r"\bevents?[\s_-]*(\d+(?:\s*(?:[,/]|[-–—…]+)\s*(?:events?[\s_-]*)?\d+)*)",
+    re.IGNORECASE,
+)
+_EVENT_RANGE_PAIR = re.compile(r"(\d+)\s*[-–—…]+\s*(?:events?[\s_-]*)?(\d+)", re.IGNORECASE)
 _TTP = re.compile(r"\bT\d{4}(?:\.\d{3})?\b")
+
+
+def _extract_cited_events(text: str) -> tuple[str, ...]:
+    found: set[str] = set()
+    for span in _EVENT_SHORTHAND_SPAN.findall(text):
+        for start_s, end_s in _EVENT_RANGE_PAIR.findall(span):
+            start_n, end_n = int(start_s), int(end_s)
+            if 0 < end_n - start_n <= 12:
+                for k in range(start_n, end_n + 1):
+                    found.add(f"event-{k}")
+            else:
+                found.add(f"event-{start_n}")
+                found.add(f"event-{end_n}")
+        for num in re.findall(r"\d+", span):
+            found.add(f"event-{int(num)}")
+    return tuple(sorted(found))
 _MIN_OBSERVABLE_LEN = 4
 _MIN_CLAIM_LEN = 20
 
@@ -126,7 +147,7 @@ def claim_lines(text: str, obs_index: dict[str, tuple[str, ...]], artifact_ids: 
         if len(line) < _MIN_CLAIM_LEN:
             continue
         lowered = line.lower()
-        cited = tuple(sorted(set(_EVENT_REF.findall(lowered))))
+        cited = _extract_cited_events(lowered)
         derived = sorted({eid for value, eids in obs_index.items() if value in lowered for eid in eids})
         event_ids = cited or tuple(derived)
         claim = Claim(

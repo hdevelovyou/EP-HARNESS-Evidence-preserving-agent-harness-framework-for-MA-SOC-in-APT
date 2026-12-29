@@ -1,0 +1,407 @@
+[
+  {
+    "config": "B0_masoc",
+    "scenario": "S11",
+    "runs": 1,
+    "finished": 1,
+    "f1_ttps": {
+      "mean": 0.3721,
+      "std": null,
+      "n": 1
+    },
+    "f1_iocs": {
+      "mean": 0.4211,
+      "std": null,
+      "n": 1
+    },
+    "tokens_in": {
+      "mean": 3196539,
+      "std": null,
+      "n": 1
+    },
+    "tokens_out": {
+      "mean": 198701,
+      "std": null,
+      "n": 1
+    },
+    "cost_usd": {
+      "mean": 0.0,
+      "std": null,
+      "n": 1
+    },
+    "latency_s": {
+      "mean": 642.51,
+      "std": null,
+      "n": 1
+    },
+    "llm_calls": {
+      "mean": 80,
+      "std": null,
+      "n": 1
+    },
+    "rate_limit_wait_s": {
+      "mean": 0.0,
+      "std": null,
+      "n": 1
+    },
+    "ucr_findings": {
+      "mean": 0.4528,
+      "std": null,
+      "n": 1
+    },
+    "ucr_forwarded": {
+      "mean": 0.4528,
+      "std": null,
+      "n": 1
+    },
+    "ucr_analysis": {
+      "mean": 0.4502,
+      "std": null,
+      "n": 1
+    },
+    "ucr_report": {
+      "mean": 0.3,
+      "std": null,
+      "n": 1
+    },
+    "ref_validity_findings": {
+      "mean": 1.0,
+      "std": null,
+      "n": 1
+    },
+    "provenance_findings": {
+      "mean": 1.0,
+      "std": null,
+      "n": 1
+    },
+    "irrelevant_citations": {
+      "mean": 0.5808,
+      "std": null,
+      "n": 1
+    }
+  },
+  {
+    "config": "B1_structured_capsule",
+    "scenario": "S11",
+    "runs": 1,
+    "finished": 1,
+    "f1_ttps": {
+      "mean": 0.5116,
+      "std": null,
+      "n": 1
+    },
+    "f1_iocs": {
+      "mean": 0.4211,
+      "std": null,
+      "n": 1
+    },
+    "tokens_in": {
+      "mean": 3250587,
+      "std": null,
+      "n": 1
+    },
+    "tokens_out": {
+      "mean": 215535,
+      "std": null,
+      "n": 1
+    },
+    "cost_usd": {
+      "mean": 0.0,
+      "std": null,
+      "n": 1
+    },
+    "latency_s": {
+      "mean": 632.1,
+      "std": null,
+      "n": 1
+    },
+    "llm_calls": {
+      "mean": 80,
+      "std": null,
+      "n": 1
+    },
+    "rate_limit_wait_s": {
+      "mean": 0.0,
+      "std": null,
+      "n": 1
+    },
+    "ucr_findings": {
+      "mean": 0.3015,
+      "std": null,
+      "n": 1
+    },
+    "ucr_forwarded": {
+      "mean": 0.3015,
+      "std": null,
+      "n": 1
+    },
+    "ucr_analysis": {
+      "mean": 0.3333,
+      "std": null,
+      "n": 1
+    },
+    "ucr_report": {
+      "mean": 0.2759,
+      "std": null,
+      "n": 1
+    },
+    "ref_validity_findings": {
+      "mean": 0.9829,
+      "std": null,
+      "n": 1
+    },
+    "provenance_findings": {
+      "mean": 1.0,
+      "std": null,
+      "n": 1
+    },
+    "irrelevant_citations": {
+      "mean": 0.0352,
+      "std": null,
+      "n": 1
+    }
+  },
+  {
+    "config": "L1_gate",
+    "scenario": "S11",
+    "runs": 1,
+    "finished": 1,
+    "f1_ttps": {
+      "mean": 0.4,
+      "std": null,
+      "n": 1
+    },
+    "f1_iocs": {
+      "mean": 0.4706,
+      "std": null,
+      "n": 1
+    },
+    "tokens_in": {
+      "mean": 5115838,
+      "std": null,
+      "n": 1
+    },
+    "tokens_out": {
+      "mean": 349457,
+      "std": null,
+      "n": 1
+    },
+    "cost_usd": {
+      "mean": 0.0,
+      "std": null,
+      "n": 1
+    },
+    "latency_s": {
+      "mean": 1023.56,
+      "std": null,
+      "n": 1
+    },
+    "llm_calls": {
+      "mean": 126,
+      "std": null,
+      "n": 1
+    },
+    "rate_limit_wait_s": {
+      "mean": 0.0,
+      "std": null,
+      "n": 1
+    },
+    "ucr_findings": {
+      "mean": 0.3077,
+      "std": null,
+      "n": 1
+    },
+    "ucr_forwarded": {
+      "mean": 0.3182,
+      "std": null,
+      "n": 1
+    },
+    "ucr_analysis": {
+      "mean": 0.3529,
+      "std": null,
+      "n": 1
+    },
+    "ucr_report": {
+      "mean": 0.2276,
+      "std": null,
+      "n": 1
+    },
+    "ref_validity_findings": {
+      "mean": 1.0,
+      "std": null,
+      "n": 1
+    },
+    "provenance_findings": {
+      "mean": 1.0,
+      "std": null,
+      "n": 1
+    },
+    "irrelevant_citations": {
+      "mean": 0.0188,
+      "std": null,
+      "n": 1
+    }
+  },
+  {
+    "config": "L2_semantic",
+    "scenario": "S11",
+    "runs": 1,
+    "finished": 1,
+    "f1_ttps": {
+      "mean": 0.4545,
+      "std": null,
+      "n": 1
+    },
+    "f1_iocs": {
+      "mean": 0.4444,
+      "std": null,
+      "n": 1
+    },
+    "tokens_in": {
+      "mean": 4672581,
+      "std": null,
+      "n": 1
+    },
+    "tokens_out": {
+      "mean": 336793,
+      "std": null,
+      "n": 1
+    },
+    "cost_usd": {
+      "mean": 0.0,
+      "std": null,
+      "n": 1
+    },
+    "latency_s": {
+      "mean": 948.42,
+      "std": null,
+      "n": 1
+    },
+    "llm_calls": {
+      "mean": 119,
+      "std": null,
+      "n": 1
+    },
+    "rate_limit_wait_s": {
+      "mean": 0.0,
+      "std": null,
+      "n": 1
+    },
+    "ucr_findings": {
+      "mean": 0.3717,
+      "std": null,
+      "n": 1
+    },
+    "ucr_forwarded": {
+      "mean": 0.1967,
+      "std": null,
+      "n": 1
+    },
+    "ucr_analysis": {
+      "mean": 0.2632,
+      "std": null,
+      "n": 1
+    },
+    "ucr_report": {
+      "mean": 0.2652,
+      "std": null,
+      "n": 1
+    },
+    "ref_validity_findings": {
+      "mean": 1.0,
+      "std": null,
+      "n": 1
+    },
+    "provenance_findings": {
+      "mean": 1.0,
+      "std": null,
+      "n": 1
+    },
+    "irrelevant_citations": {
+      "mean": 0.0108,
+      "std": null,
+      "n": 1
+    }
+  },
+  {
+    "config": "Full_ep_harness",
+    "scenario": "S11",
+    "runs": 1,
+    "finished": 1,
+    "f1_ttps": {
+      "mean": 0.4783,
+      "std": null,
+      "n": 1
+    },
+    "f1_iocs": {
+      "mean": 0.4706,
+      "std": null,
+      "n": 1
+    },
+    "tokens_in": {
+      "mean": 3304652,
+      "std": null,
+      "n": 1
+    },
+    "tokens_out": {
+      "mean": 220204,
+      "std": null,
+      "n": 1
+    },
+    "cost_usd": {
+      "mean": 0.0,
+      "std": null,
+      "n": 1
+    },
+    "latency_s": {
+      "mean": 711.38,
+      "std": null,
+      "n": 1
+    },
+    "llm_calls": {
+      "mean": 99,
+      "std": null,
+      "n": 1
+    },
+    "rate_limit_wait_s": {
+      "mean": 0.0,
+      "std": null,
+      "n": 1
+    },
+    "ucr_findings": {
+      "mean": 0.2635,
+      "std": null,
+      "n": 1
+    },
+    "ucr_forwarded": {
+      "mean": 0.2635,
+      "std": null,
+      "n": 1
+    },
+    "ucr_analysis": {
+      "mean": 0.1579,
+      "std": null,
+      "n": 1
+    },
+    "ucr_report": {
+      "mean": 0.2812,
+      "std": null,
+      "n": 1
+    },
+    "ref_validity_findings": {
+      "mean": 1.0,
+      "std": null,
+      "n": 1
+    },
+    "provenance_findings": {
+      "mean": 1.0,
+      "std": null,
+      "n": 1
+    },
+    "irrelevant_citations": {
+      "mean": 0.0,
+      "std": null,
+      "n": 1
+    }
+  }
+]

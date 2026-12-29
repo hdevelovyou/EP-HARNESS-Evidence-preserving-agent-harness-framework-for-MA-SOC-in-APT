@@ -1286,6 +1286,8 @@ def _execute_agent_runtime(
 
             ech_audit = None
             if ech is not None:
+                if gate_enforced:
+                    report_str = ech.report_for_output(report_str)
                 ech.reporter_handoff(report_str)
                 ech.save(run_dir)
                 ech_audit = ech.summary()

@@ -1,0 +1,405 @@
+{
+  "harness_sha256": "4d446ef940373089",
+  "elapsed_seconds": 1818.87,
+  "n_paired_tasks": 55,
+  "scenarios": [
+    "S23",
+    "S20",
+    "S11",
+    "S16",
+    "S07"
+  ],
+  "paired_tests_55_tasks": [
+    {
+      "test": "Exact McNemar",
+      "comparison": "Full_ep_harness vs. L2_semantic",
+      "n_pairs": 55,
+      "rate_a": 0.8727,
+      "rate_b": 0.4364,
+      "contingency_2x2": {
+        "n11_both_pass": 23,
+        "n10_a_only": 25,
+        "n01_b_only": 1,
+        "n00_both_fail": 6
+      },
+      "discordant_pairs": 26,
+      "odds_ratio_a_over_b": 25.0,
+      "p_value_raw": 8.046627044677734e-07,
+      "p_value_holm": 3.2186508178710938e-06,
+      "significant_0_01": true,
+      "significant_0_001": true
+    },
+    {
+      "test": "Exact McNemar",
+      "comparison": "Full_ep_harness vs. L1_gate",
+      "n_pairs": 55,
+      "rate_a": 0.8727,
+      "rate_b": 0.4727,
+      "contingency_2x2": {
+        "n11_both_pass": 24,
+        "n10_a_only": 24,
+        "n01_b_only": 2,
+        "n00_both_fail": 5
+      },
+      "discordant_pairs": 26,
+      "odds_ratio_a_over_b": 12.0,
+      "p_value_raw": 1.049041748046875e-05,
+      "p_value_holm": 3.147125244140625e-05,
+      "significant_0_01": true,
+      "significant_0_001": true
+    },
+    {
+      "test": "Paired Wilcoxon Signed-Rank",
+      "metric": "Task UCR (Unsupported Claim Rate ↓)",
+      "comparison": "Full_ep_harness vs. B0_masoc",
+      "n_pairs": 55,
+      "n_nonzero_pairs": 55,
+      "mean_a": 0.2105,
+      "sd_a": 0.1902,
+      "median_a": 0.1875,
+      "mean_b": 0.4589,
+      "sd_b": 0.0936,
+      "median_b": 0.457,
+      "mean_diff_a_minus_b": -0.2483,
+      "w_statistic": 102.0,
+      "w_plus": 102.0,
+      "w_minus": 1438.0,
+      "rank_biserial_r": -0.8675,
+      "p_value_raw": 2.182559760198815e-08,
+      "p_value_holm": 1.0912798800994074e-07,
+      "significant_0_01": true,
+      "significant_0_001": true
+    },
+    {
+      "test": "Paired Wilcoxon Signed-Rank",
+      "metric": "Forwarded Task ICR (Irrelevant Citation Rate ↓)",
+      "comparison": "Full_ep_harness vs. B0_masoc",
+      "n_pairs": 55,
+      "n_nonzero_pairs": 55,
+      "mean_a": 0.0013,
+      "sd_a": 0.0096,
+      "median_a": 0.0,
+      "mean_b": 0.5542,
+      "sd_b": 0.1243,
+      "median_b": 0.5448,
+      "mean_diff_a_minus_b": -0.5529,
+      "w_statistic": 0.0,
+      "w_plus": 0.0,
+      "w_minus": 1540.0,
+      "rank_biserial_r": -1.0,
+      "p_value_raw": 1.1076151546135735e-10,
+      "p_value_holm": 7.753306082295015e-10,
+      "significant_0_01": true,
+      "significant_0_001": true
+    },
+    {
+      "test": "Paired Wilcoxon Signed-Rank",
+      "metric": "Pre-Filter Task ICR (Finding Irrelevant Citation Rate ↓)",
+      "comparison": "Full_ep_harness vs. B0_masoc",
+      "n_pairs": 55,
+      "n_nonzero_pairs": 55,
+      "mean_a": 0.0608,
+      "sd_a": 0.173,
+      "median_a": 0.0,
+      "mean_b": 0.5542,
+      "sd_b": 0.1243,
+      "median_b": 0.5448,
+      "mean_diff_a_minus_b": -0.4933,
+      "w_statistic": 5.0,
+      "w_plus": 5.0,
+      "w_minus": 1535.0,
+      "rank_biserial_r": -0.9935,
+      "p_value_raw": 1.4591208171909493e-10,
+      "p_value_holm": 8.754724903145696e-10,
+      "significant_0_01": true,
+      "significant_0_001": true
+    },
+    {
+      "test": "Paired Wilcoxon Signed-Rank",
+      "metric": "Forwarded SUPPORTED Claims per Task ↑",
+      "comparison": "Full_ep_harness vs. L2_semantic",
+      "n_pairs": 55,
+      "n_nonzero_pairs": 48,
+      "mean_a": 13.7455,
+      "sd_a": 16.0176,
+      "median_a": 11,
+      "mean_b": 4.7091,
+      "sd_b": 6.9273,
+      "median_b": 0,
+      "mean_diff_a_minus_b": 9.0364,
+      "w_statistic": 171.5,
+      "w_plus": 1004.5,
+      "w_minus": 171.5,
+      "rank_biserial_r": 0.7083,
+      "p_value_raw": 1.900769088820549e-05,
+      "p_value_holm": 3.801538177641098e-05,
+      "significant_0_01": true,
+      "significant_0_001": true
+    },
+    {
+      "test": "Paired Wilcoxon Signed-Rank",
+      "metric": "Forwarded SUPPORTED Claims per Task ↑",
+      "comparison": "Full_ep_harness vs. L1_gate",
+      "n_pairs": 55,
+      "n_nonzero_pairs": 48,
+      "mean_a": 13.7455,
+      "sd_a": 16.0176,
+      "median_a": 11,
+      "mean_b": 6.2364,
+      "sd_b": 8.7749,
+      "median_b": 0,
+      "mean_diff_a_minus_b": 7.5091,
+      "w_statistic": 238.5,
+      "w_plus": 937.5,
+      "w_minus": 238.5,
+      "rank_biserial_r": 0.5944,
+      "p_value_raw": 0.0003350218679539072,
+      "p_value_holm": 0.0003350218679539072,
+      "significant_0_01": true,
+      "significant_0_001": true
+    }
+  ],
+  "var3_s23_intra_variance": {
+    "status": "completed_R3",
+    "configs": {
+      "B0_masoc": {
+        "finished_repeats": 3,
+        "run_dirs": [
+          "runs\\var3_S23_B0_masoc_S23_r1_20261211_195709",
+          "runs\\var3_S23_B0_masoc_S23_r2_20261223_231218",
+          "runs\\var3_S23_B0_masoc_S23_r3_20261223_232100"
+        ],
+        "metrics": {
+          "f1_t": {
+            "values": [
+              0.4571,
+              0.4737,
+              0.6
+            ],
+            "mean": 0.5103,
+            "sigma_intra": 0.0782
+          },
+          "f1_i": {
+            "values": [
+              0.7143,
+              0.625,
+              0.7143
+            ],
+            "mean": 0.6845,
+            "sigma_intra": 0.0516
+          },
+          "sl2": {
+            "values": [
+              5.34,
+              5.19,
+              6.34
+            ],
+            "mean": 5.6233,
+            "sigma_intra": 0.6252
+          },
+          "ucr_f": {
+            "values": [
+              0.5404,
+              0.5037,
+              0.4402
+            ],
+            "mean": 0.4948,
+            "sigma_intra": 0.0507
+          },
+          "ucr_fw": {
+            "values": [
+              0.5404,
+              0.5037,
+              0.4402
+            ],
+            "mean": 0.4948,
+            "sigma_intra": 0.0507
+          },
+          "icr": {
+            "values": [
+              0.5608,
+              0.5247,
+              0.4865
+            ],
+            "mean": 0.524,
+            "sigma_intra": 0.0372
+          },
+          "ors": {
+            "values": [
+              8.9044,
+              8.7716,
+              8.6164
+            ],
+            "mean": 8.7641,
+            "sigma_intra": 0.1441
+          },
+          "tok_m": {
+            "values": [
+              2.362,
+              2.3332,
+              2.4587
+            ],
+            "mean": 2.3846,
+            "sigma_intra": 0.0657
+          },
+          "vtsr": {
+            "values": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "mean": 1.0,
+            "sigma_intra": 0.0
+          }
+        }
+      },
+      "Full_ep_harness": {
+        "finished_repeats": 3,
+        "run_dirs": [
+          "runs\\var3_S23_Full_ep_harness_S23_r1_20261212_011259",
+          "runs\\var3_S23_Full_ep_harness_S23_r2_20261223_233118",
+          "runs\\var3_S23_Full_ep_harness_S23_r3_20261223_234033"
+        ],
+        "metrics": {
+          "f1_t": {
+            "values": [
+              0.5625,
+              0.5625,
+              0.5806
+            ],
+            "mean": 0.5685,
+            "sigma_intra": 0.0105
+          },
+          "f1_i": {
+            "values": [
+              0.7692,
+              0.7143,
+              0.8333
+            ],
+            "mean": 0.7723,
+            "sigma_intra": 0.0596
+          },
+          "sl2": {
+            "values": [
+              6.25,
+              6.08,
+              6.56
+            ],
+            "mean": 6.2967,
+            "sigma_intra": 0.2434
+          },
+          "ucr_f": {
+            "values": [
+              0.1961,
+              0.2061,
+              0.1805
+            ],
+            "mean": 0.1942,
+            "sigma_intra": 0.0129
+          },
+          "ucr_fw": {
+            "values": [
+              0.1961,
+              0.2061,
+              0.1805
+            ],
+            "mean": 0.1942,
+            "sigma_intra": 0.0129
+          },
+          "icr": {
+            "values": [
+              0.0065,
+              0.0,
+              0.0
+            ],
+            "mean": 0.0022,
+            "sigma_intra": 0.0038
+          },
+          "ors": {
+            "values": [
+              8.6964,
+              8.674,
+              8.6261
+            ],
+            "mean": 8.6655,
+            "sigma_intra": 0.0359
+          },
+          "tok_m": {
+            "values": [
+              2.4903,
+              2.4217,
+              2.4177
+            ],
+            "mean": 2.4432,
+            "sigma_intra": 0.0408
+          },
+          "vtsr": {
+            "values": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "mean": 1.0,
+            "sigma_intra": 0.0
+          }
+        }
+      }
+    },
+    "snr_comparison": {
+      "f1_t": {
+        "delta_abs": 0.0582,
+        "sigma_b0": 0.0782,
+        "sigma_full": 0.0105,
+        "sigma_pooled": 0.0558,
+        "snr_delta_over_sigma_pooled": 1.04,
+        "passes_2sigma": false,
+        "full_tighter_variance": true
+      },
+      "f1_i": {
+        "delta_abs": 0.0878,
+        "sigma_b0": 0.0516,
+        "sigma_full": 0.0596,
+        "sigma_pooled": 0.0557,
+        "snr_delta_over_sigma_pooled": 1.58,
+        "passes_2sigma": false,
+        "full_tighter_variance": false
+      },
+      "sl2": {
+        "delta_abs": 0.6734,
+        "sigma_b0": 0.6252,
+        "sigma_full": 0.2434,
+        "sigma_pooled": 0.4744,
+        "snr_delta_over_sigma_pooled": 1.42,
+        "passes_2sigma": false,
+        "full_tighter_variance": true
+      },
+      "ucr_f": {
+        "delta_abs": 0.3006,
+        "sigma_b0": 0.0507,
+        "sigma_full": 0.0129,
+        "sigma_pooled": 0.037,
+        "snr_delta_over_sigma_pooled": 8.13,
+        "passes_2sigma": true,
+        "full_tighter_variance": true
+      },
+      "icr": {
+        "delta_abs": 0.5218,
+        "sigma_b0": 0.0372,
+        "sigma_full": 0.0038,
+        "sigma_pooled": 0.0264,
+        "snr_delta_over_sigma_pooled": 19.73,
+        "passes_2sigma": true,
+        "full_tighter_variance": true
+      },
+      "ors": {
+        "delta_abs": 0.0986,
+        "sigma_b0": 0.1441,
+        "sigma_full": 0.0359,
+        "sigma_pooled": 0.105,
+        "snr_delta_over_sigma_pooled": 0.94,
+        "passes_2sigma": false,
+        "full_tighter_variance": true
+      }
+    }
+  }
+}

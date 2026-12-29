@@ -19,9 +19,35 @@ import re
 import threading
 import time
 
-_RATE_LIMIT_TYPES = ("ResourceExhausted", "RateLimitError", "TooManyRequests")
-_RATE_LIMIT_TEXT = re.compile(r"\b429\b|RESOURCE_EXHAUSTED|rate[ _-]?limit|too many requests", re.IGNORECASE)
-_DAILY_QUOTA_TEXT = re.compile(r"PerDay|per day|daily (?:limit|quota)|RequestsPerDay", re.IGNORECASE)
+_RATE_LIMIT_TYPES = (
+    "ResourceExhausted",
+    "RateLimitError",
+    "TooManyRequests",
+    "APIConnectionError",
+    "APITimeoutError",
+    "InternalServerError",
+    "ServiceUnavailable",
+    "ConnectError",
+    "ConnectTimeout",
+    "ReadTimeout",
+    "WriteTimeout",
+    "PoolTimeout",
+    "RemoteProtocolError",
+    "ConnectionError",
+    "TimeoutError",
+)
+_TRANSIENT_STATUS_CODES = {402, 429, 502, 503, 504}
+_RATE_LIMIT_TEXT = re.compile(
+    r"\b429\b|RESOURCE_EXHAUSTED|rate[ _-]?limit|too many requests"
+    r"|connection error|connection (?:reset|aborted|refused)|connect(?:ion)? timeout|read timeout"
+    r"|server disconnected|remote protocol error|temporarily unavailable|service unavailable"
+    r"|bad gateway|gateway time[- ]?out|error code:\s*(?:402|502|503|504)|insufficient[_ ]balance",
+    re.IGNORECASE,
+)
+_DAILY_QUOTA_TEXT = re.compile(
+    r"PerDay|per day|daily (?:limit|quota)|RequestsPerDay",
+    re.IGNORECASE,
+)
 _RETRY_DELAY = re.compile(
     r"retry[_ ]?delay\W+(\d+(?:\.\d+)?)s|retry in (\d+(?:\.\d+)?)\s*s|retry[- ]after\W+(\d+(?:\.\d+)?)",
     re.IGNORECASE,
@@ -44,8 +70,11 @@ def is_rate_limit(error: BaseException) -> bool:
     for item in _chain(error):
         if isinstance(item, QuotaExhaustedError):
             return True
-        if type(item).__name__ in _RATE_LIMIT_TYPES or getattr(item, "status_code", None) == 429 \
-                or getattr(item, "code", None) == 429:
+        if (
+            type(item).__name__ in _RATE_LIMIT_TYPES
+            or getattr(item, "status_code", None) in _TRANSIENT_STATUS_CODES
+            or getattr(item, "code", None) in _TRANSIENT_STATUS_CODES
+        ):
             return True
         if _RATE_LIMIT_TEXT.search(str(item)):
             return True
@@ -53,7 +82,10 @@ def is_rate_limit(error: BaseException) -> bool:
 
 
 def is_daily_quota(error: BaseException) -> bool:
-    return is_rate_limit(error) and any(_DAILY_QUOTA_TEXT.search(str(item)) for item in _chain(error))
+    return is_rate_limit(error) and any(
+        bool(_DAILY_QUOTA_TEXT.search(str(item)))
+        for item in _chain(error)
+    )
 
 
 def suggested_delay(error: BaseException):

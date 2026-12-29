@@ -572,6 +572,8 @@ def sim_tool(phrase1: str, phrase2: str):
         "Answer the following questions:\n"
         "1. Do both descriptions point to the same cultural, linguistic, or geopolitical region?\n"
         "2. Are the expressions used interchangeably in threat intelligence contexts?\n\n"
+        "Output: Return a valid JSON object with keys 'match' (boolean), 'confidence' (number 0-1), "
+        "and 'justification' (string).\n\n"
         "Input Phrase 1: {phrase1}\n"
         "Input Phrase 2: {phrase2}\n"
     )

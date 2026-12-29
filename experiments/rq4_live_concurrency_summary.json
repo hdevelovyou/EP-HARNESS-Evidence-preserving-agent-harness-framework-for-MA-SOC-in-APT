@@ -1,0 +1,25 @@
+﻿{
+    "generated_at":  "2026-12-22T00:52:03.6371437+07:00",
+    "logical_cpu_cores":  16,
+    "interval_seconds":  5,
+    "total_samples_recorded":  1463,
+    "active_workflow_samples":  1431,
+    "max_concurrent_workflows":  2,
+    "dual_workflow_overlap_sec":  7463.9,
+    "workflow_ram_rss_mb":  {
+                                "p50":  780.31,
+                                "p95":  1100.34,
+                                "peak":  1234.55
+                            },
+    "workflow_ram_private_mb":  {
+                                    "p50":  2638.71,
+                                    "p95":  3249.42,
+                                    "peak":  3432.47
+                                },
+    "workflow_cpu_pct":  {
+                             "p50":  0.03,
+                             "p95":  6.05,
+                             "peak":  12.49
+                         },
+    "csv_path":  "D:\\Nam4\\KLTN\\Project\\EP-HARNESS-Evidence-preserving-agent-harness-framework-for-MA-SOC-in-APT\\experiments\\rq4_live_concurrency_samples.csv"
+}

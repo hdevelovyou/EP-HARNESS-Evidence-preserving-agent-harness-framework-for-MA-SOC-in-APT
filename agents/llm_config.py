@@ -148,12 +148,15 @@ def create_agent_llm(
 
     from langchain_openai import ChatOpenAI
 
+    http_max_retries = int(os.getenv("LLM_HTTP_MAX_RETRIES", "6"))
+
     if settings.provider == "deepseek":
         api_key = _required_env("DEEPSEEK_API_KEY", settings)
         llm = ChatOpenAI(
             model=settings.model,
             temperature=temperature,
             timeout=timeout,
+            max_retries=http_max_retries,
             max_tokens=effective_max_tokens,
             openai_api_key=api_key,
             base_url=os.getenv(
@@ -175,6 +178,7 @@ def create_agent_llm(
             model=settings.model,
             temperature=temperature,
             timeout=timeout,
+            max_retries=http_max_retries,
             max_tokens=effective_max_tokens,
             openai_api_key=api_key,
         )

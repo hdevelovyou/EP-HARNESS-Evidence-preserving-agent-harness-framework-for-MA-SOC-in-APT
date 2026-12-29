@@ -1,0 +1,168 @@
+{
+  "name": "var3_S23",
+  "created": "2026-12-23T23:12:14",
+  "runs": [
+    {
+      "config": "B0_masoc",
+      "scenario": "S23",
+      "repeat": 1,
+      "run_name": "var3_S23_B0_masoc_S23_r1",
+      "env": {
+        "ENABLE_CONTRACT_GATE": "0",
+        "CONTRACT_GATE_MODE": "inline",
+        "ENABLE_CITED_CLAIMS": "0",
+        "ENABLE_EVIDENCE_CARDS": "0",
+        "ENABLE_SEMANTIC_VERIFIER": "0",
+        "POLICY_MODE": "fixed",
+        "ENABLE_OUTPUT_GUARDRAIL": "0",
+        "MASOC_MAX_RETRIES": "1",
+        "POLICY_TASK_RETRIES": "1",
+        "MASK_SIMULATION_MARKERS": "1",
+        "COLLABORATION_STRATEGY": "hierarchical"
+      },
+      "command": [
+        "C:\\Users\\hieu\\AppData\\Local\\Programs\\Python\\Python38\\python.exe",
+        "main.py",
+        "--scenario",
+        "S23",
+        "--run-name",
+        "var3_S23_B0_masoc_S23_r1"
+      ]
+    },
+    {
+      "config": "B0_masoc",
+      "scenario": "S23",
+      "repeat": 2,
+      "run_name": "var3_S23_B0_masoc_S23_r2",
+      "env": {
+        "ENABLE_CONTRACT_GATE": "0",
+        "CONTRACT_GATE_MODE": "inline",
+        "ENABLE_CITED_CLAIMS": "0",
+        "ENABLE_EVIDENCE_CARDS": "0",
+        "ENABLE_SEMANTIC_VERIFIER": "0",
+        "POLICY_MODE": "fixed",
+        "ENABLE_OUTPUT_GUARDRAIL": "0",
+        "MASOC_MAX_RETRIES": "1",
+        "POLICY_TASK_RETRIES": "1",
+        "MASK_SIMULATION_MARKERS": "1",
+        "COLLABORATION_STRATEGY": "hierarchical"
+      },
+      "command": [
+        "C:\\Users\\hieu\\AppData\\Local\\Programs\\Python\\Python38\\python.exe",
+        "main.py",
+        "--scenario",
+        "S23",
+        "--run-name",
+        "var3_S23_B0_masoc_S23_r2"
+      ]
+    },
+    {
+      "config": "B0_masoc",
+      "scenario": "S23",
+      "repeat": 3,
+      "run_name": "var3_S23_B0_masoc_S23_r3",
+      "env": {
+        "ENABLE_CONTRACT_GATE": "0",
+        "CONTRACT_GATE_MODE": "inline",
+        "ENABLE_CITED_CLAIMS": "0",
+        "ENABLE_EVIDENCE_CARDS": "0",
+        "ENABLE_SEMANTIC_VERIFIER": "0",
+        "POLICY_MODE": "fixed",
+        "ENABLE_OUTPUT_GUARDRAIL": "0",
+        "MASOC_MAX_RETRIES": "1",
+        "POLICY_TASK_RETRIES": "1",
+        "MASK_SIMULATION_MARKERS": "1",
+        "COLLABORATION_STRATEGY": "hierarchical"
+      },
+      "command": [
+        "C:\\Users\\hieu\\AppData\\Local\\Programs\\Python\\Python38\\python.exe",
+        "main.py",
+        "--scenario",
+        "S23",
+        "--run-name",
+        "var3_S23_B0_masoc_S23_r3"
+      ]
+    },
+    {
+      "config": "Full_ep_harness",
+      "scenario": "S23",
+      "repeat": 1,
+      "run_name": "var3_S23_Full_ep_harness_S23_r1",
+      "env": {
+        "ENABLE_CONTRACT_GATE": "1",
+        "CONTRACT_GATE_MODE": "inline",
+        "ENABLE_CITED_CLAIMS": "1",
+        "ENABLE_EVIDENCE_CARDS": "1",
+        "ENABLE_SEMANTIC_VERIFIER": "1",
+        "POLICY_MODE": "adaptive",
+        "ENABLE_OUTPUT_GUARDRAIL": "0",
+        "MASOC_MAX_RETRIES": "1",
+        "POLICY_TASK_RETRIES": "1",
+        "MASK_SIMULATION_MARKERS": "1",
+        "COLLABORATION_STRATEGY": "hierarchical"
+      },
+      "command": [
+        "C:\\Users\\hieu\\AppData\\Local\\Programs\\Python\\Python38\\python.exe",
+        "main.py",
+        "--scenario",
+        "S23",
+        "--run-name",
+        "var3_S23_Full_ep_harness_S23_r1"
+      ]
+    },
+    {
+      "config": "Full_ep_harness",
+      "scenario": "S23",
+      "repeat": 2,
+      "run_name": "var3_S23_Full_ep_harness_S23_r2",
+      "env": {
+        "ENABLE_CONTRACT_GATE": "1",
+        "CONTRACT_GATE_MODE": "inline",
+        "ENABLE_CITED_CLAIMS": "1",
+        "ENABLE_EVIDENCE_CARDS": "1",
+        "ENABLE_SEMANTIC_VERIFIER": "1",
+        "POLICY_MODE": "adaptive",
+        "ENABLE_OUTPUT_GUARDRAIL": "0",
+        "MASOC_MAX_RETRIES": "1",
+        "POLICY_TASK_RETRIES": "1",
+        "MASK_SIMULATION_MARKERS": "1",
+        "COLLABORATION_STRATEGY": "hierarchical"
+      },
+      "command": [
+        "C:\\Users\\hieu\\AppData\\Local\\Programs\\Python\\Python38\\python.exe",
+        "main.py",
+        "--scenario",
+        "S23",
+        "--run-name",
+        "var3_S23_Full_ep_harness_S23_r2"
+      ]
+    },
+    {
+      "config": "Full_ep_harness",
+      "scenario": "S23",
+      "repeat": 3,
+      "run_name": "var3_S23_Full_ep_harness_S23_r3",
+      "env": {
+        "ENABLE_CONTRACT_GATE": "1",
+        "CONTRACT_GATE_MODE": "inline",
+        "ENABLE_CITED_CLAIMS": "1",
+        "ENABLE_EVIDENCE_CARDS": "1",
+        "ENABLE_SEMANTIC_VERIFIER": "1",
+        "POLICY_MODE": "adaptive",
+        "ENABLE_OUTPUT_GUARDRAIL": "0",
+        "MASOC_MAX_RETRIES": "1",
+        "POLICY_TASK_RETRIES": "1",
+        "MASK_SIMULATION_MARKERS": "1",
+        "COLLABORATION_STRATEGY": "hierarchical"
+      },
+      "command": [
+        "C:\\Users\\hieu\\AppData\\Local\\Programs\\Python\\Python38\\python.exe",
+        "main.py",
+        "--scenario",
+        "S23",
+        "--run-name",
+        "var3_S23_Full_ep_harness_S23_r3"
+      ]
+    }
+  ]
+}

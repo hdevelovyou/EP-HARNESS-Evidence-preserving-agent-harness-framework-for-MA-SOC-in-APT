@@ -29,6 +29,7 @@ Two claim sources:
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -138,8 +139,27 @@ class InlineECH:
         self.semantic = SemanticVerifier(self.ledger)
         self._semantic_reports: dict[str, SemanticReport] = {}
         self._policy_decisions: dict = {}
+        self._shell_aliases: dict[str, str] = self._extract_sysmon_shell_aliases(evidence_store)
         self.review_queue: list[dict] = []
         self.policy = None
+
+    @staticmethod
+    def _extract_sysmon_shell_aliases(evidence_store: dict) -> dict[str, str]:
+        """Map renamed binaries to canonical Windows shells using Sysmon EID 1 PE OriginalFileName metadata."""
+        canonical_shells = {"powershell.exe", "pwsh.exe", "cmd.exe"}
+        aliases: dict[str, str] = {}
+        for event in (evidence_store or {}).get("events", []):
+            if not isinstance(event, dict):
+                continue
+            eid = str((event.get("winlog") or {}).get("eventID", "")).strip()
+            if eid != "1":
+                continue
+            ed = event.get("eventdata") or {}
+            img = os.path.basename(str(ed.get("image") or "").replace("\\", "/")).strip().lower()
+            orig = os.path.basename(str(ed.get("originalFileName") or "").replace("\\", "/")).strip().lower()
+            if img and orig in canonical_shells and img != orig:
+                aliases[img] = orig
+        return aliases
 
     @property
     def cited(self) -> bool:
@@ -349,7 +369,11 @@ class InlineECH:
         for c in finding.claims:
             ref = claim_ref(finding.capsule_id, c.claim_id)
             verdict = report.verdict(c.claim_id) if report else None
-            carried = replace(c, parent_claims=(ref,), derivation="CARRIED")
+            pruned_eids = c.event_ids
+            if verdict is not None and verdict.irrelevant_events and verdict.relevant_events:
+                irr_set = set(verdict.irrelevant_events)
+                pruned_eids = tuple(e for e in c.event_ids if e not in irr_set)
+            carried = replace(c, event_ids=pruned_eids, parent_claims=(ref,), derivation="CARRIED")
             label = verdict.verdict if verdict else None
             if decision is not None:
                 if c.claim_id in decision.hold or c.claim_id in decision.review:
@@ -359,7 +383,9 @@ class InlineECH:
             if label is None or label in ("SUPPORTED", "NOT_APPLICABLE"):
                 claims.append(carried)
             elif label == "INSUFFICIENT":
-                claims.append(replace(carried, level="HYPOTHESIS"))
+                irr_set = set(verdict.irrelevant_events) if verdict else set()
+                held_eids = tuple(e for e in c.event_ids if e not in irr_set)
+                claims.append(replace(carried, level="HYPOTHESIS", event_ids=held_eids))
             elif label == "UNRELATED":
                 drops.append(ClaimDrop(ref, "INSUFFICIENT_EVIDENCE", "cited evidence is unrelated to the claim"
                                        if verdict and verdict.verdict == "UNRELATED" else "removed by the policy"))
@@ -374,6 +400,75 @@ class InlineECH:
     def task_tool_artifacts(self, task_id: str) -> dict[str, str]:
         """Tool name -> artifact of its latest successful run in this task."""
         return {a["tool"]: a["artifact_id"] for a in self.ledger.artifacts_for_task(task_id) if a["status"] == "ok"}
+
+    def synced_hunter_output(self, task_id: str, raw_output: str) -> str:
+        """Materialise policy revisions and claim removals back into the Hunter output text and claims block."""
+        if not self.cited or not raw_output:
+            return raw_output
+        finding = self._latest.get((task_id, "FINDING"))
+        if finding is None:
+            return raw_output
+        body, audit = split_tool_audit(raw_output)
+        parsed = extract_claims_block(body)
+        if not parsed.found:
+            return raw_output
+
+        report = self._semantic_reports.get(finding.capsule_id)
+        decision = self._policy_decisions.get(finding.capsule_id)
+        rejected_ids = set(decision.reject) if decision is not None else set()
+        held_ids = (set(decision.hold) | set(decision.review)) if decision is not None else set()
+
+        kept_entries: list[tuple[Claim, str, list[str]]] = []
+        for c in finding.claims:
+            if c.claim_id in rejected_ids:
+                continue
+            verdict = report.verdict(c.claim_id) if report else None
+            label = verdict.verdict if verdict else None
+            if c.claim_id in held_ids:
+                label = "INSUFFICIENT"
+            if label in ("UNRELATED", "CONTRADICTED"):
+                rejected_ids.add(c.claim_id)
+                continue
+            eff_level = "HYPOTHESIS" if label == "INSUFFICIENT" else c.level
+            eff_eids = list(c.event_ids)
+            if verdict is not None and verdict.irrelevant_events:
+                irr_set = set(verdict.irrelevant_events)
+                if eff_level == "HYPOTHESIS" or verdict.relevant_events:
+                    eff_eids = [e for e in eff_eids if e not in irr_set]
+            kept_entries.append((c, eff_level, eff_eids))
+
+        surviving_ids = {c.claim_id for c, _, _ in kept_entries}
+
+        orig_claims = claims_from_records(parsed.records)
+        dropped_ids = ({c.claim_id for c in orig_claims} - surviving_ids) | rejected_ids
+        narrative = remove_claims_block(body)
+        if dropped_ids and orig_claims:
+            tagged, _ = auto_tag_lines(narrative, orig_claims)
+            narrative = drop_tagged_lines(tagged, dropped_ids)
+
+        records = []
+        for c, eff_level, eff_eids in kept_entries:
+            tools = [
+                parts[2]
+                for a in c.artifact_ids
+                if len(parts := str(a).split(":")) >= 4 and parts[0] == "tool" and parts[1] != "unexecuted"
+            ]
+            rec = {
+                "id": c.claim_id,
+                "evidence": eff_eids,
+                "observables": list(c.observables),
+                "tools": tools,
+                "level": eff_level,
+                "text": c.text,
+            }
+            if c.ttp_candidates:
+                rec["ttp_candidates"] = list(c.ttp_candidates)
+            records.append(rec)
+
+        rebuilt = f"{narrative.strip()}\n\n{self._render_block(records)}"
+        if "Tool Execution Audit:" in raw_output:
+            rebuilt += f"\n\nTool Execution Audit:\n{json.dumps(audit, ensure_ascii=False)}"
+        return rebuilt
 
     def filter_finding(self, task_id: str, drop_ids, reason: str) -> HandoffOutcome:
         """Remove claims with fabricated references by code and gate the rest again (no LLM call).
@@ -542,6 +637,134 @@ class InlineECH:
         )
         return self._check(capsule, "analyst->reporter", "retry_analyst_or_withhold_claims", notes, repairs)
 
+    _TABLE_SEP_RE = re.compile(r"^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$")
+    _TTP_ID_RE = re.compile(r"\bT\d{4}(?:\.\d{3})?\b", re.IGNORECASE)
+    _ROW_REJECT_RE = re.compile(
+        r"(?i)^\s*\*{0,2}`?\s*(?:reject|rejected|weak|exclude|excluded|drop|dropped|"
+        r"unsupported|bác\s*bỏ|loại\s*bỏ|bị\s*loại|yếu|không\s*đưa\s*vào)\b"
+    )
+    _LOW_CONF_RE = re.compile(r"(?i)^\s*\*{0,2}`?\s*(?:low|thấp)\b")
+    _EVENT_SPAN_RE = re.compile(
+        r"\bevent(?:s)?[\s_-]*(\d+(?:\s*(?:[/,]|[-–—…]+)\s*(?:event(?:s)?[\s_-]*)?\d+)*)",
+        re.IGNORECASE,
+    )
+    _TESTBED_INFRA_DAEMONS = frozenset({"splunkd.exe", "wazuh-agent.exe", "ossec-agent.exe"})
+    _APPENDIX_HEADING_RE = re.compile(
+        r"(?im)^#{1,4}\s*(?:8\.?\s*)?(?:appendix|phụ\s*lục)\b[^\n]*$"
+    )
+    _APPENDIX_PROC_LINE_RE = re.compile(
+        r"(?im)^(\s*(?:[-*]\s*)?\*{0,2}proc\*{0,2}\s*:\s*)(.+)$"
+    )
+    _APPENDIX_FILE_LINE_RE = re.compile(
+        r"(?im)^(\s*(?:[-*]\s*)?\*{0,2}file\*{0,2}\s*:\s*)(.+)$"
+    )
+
+    def _parse_ttp_table_meta(self, block: list[str]):
+        if len(block) < 2 or not self._TABLE_SEP_RE.match(block[1].strip()):
+            return None
+        headers = [c.strip().strip("*` ") for c in block[0].strip().strip("|").split("|")]
+        hdr_joined = " ".join(headers).lower()
+        is_ttp_table = bool(
+            re.search(r"\b(?:technique|candidate|ttp|mitre)\b", hdr_joined)
+            and re.search(r"\b(?:tactic|decision|verdict|disposition|confidence|độ\s*tin\s*cậy|quyết\s*định)\b", hdr_joined)
+        )
+        if not is_ttp_table:
+            return None
+        id_col = 0
+        for idx, h in enumerate(headers):
+            if re.search(r"(?i)\b(?:technique|candidate|ttp|mitre)\b|^id$", h):
+                id_col = idx
+                break
+        conf_col = next(
+            (idx for idx, h in enumerate(headers) if re.search(r"(?i)\b(?:confidence|độ\s*tin\s*cậy)\b", h)),
+            None,
+        )
+        dec_col = next(
+            (idx for idx, h in enumerate(headers) if re.search(r"(?i)\b(?:decision|verdict|disposition|quyết\s*định)\b", h)),
+            None,
+        )
+        status_col = dec_col if dec_col is not None else (conf_col if conf_col is not None else len(headers) - 1)
+        return id_col, conf_col, status_col
+
+    def _gate_mitre_tables(self, text: str) -> tuple[str, list[str]]:
+        """Demote promoted MITRE table rows that cite zero valid ledger events or carry Low confidence."""
+        lines = str(text or "").splitlines()
+        segments: list[tuple[bool, list[str], tuple | None]] = []
+        i, n = 0, len(lines)
+        while i < n:
+            stripped = lines[i].strip()
+            if not (stripped.startswith("|") and stripped.count("|") >= 2):
+                segments.append((False, [lines[i]], None))
+                i += 1
+                continue
+            block: list[str] = []
+            while i < n and lines[i].strip().startswith("|") and lines[i].strip().count("|") >= 2:
+                block.append(lines[i])
+                i += 1
+            meta = self._parse_ttp_table_meta(block)
+            segments.append((meta is not None, block, meta))
+
+        # Pass 1: collect IDs explicitly graded Low confidence in any TTP mapping table so sibling promotion tables stay consistent.
+        low_conf_ids: set[str] = set()
+        for is_ttp, block, meta in segments:
+            if not is_ttp or meta is None:
+                continue
+            id_col, conf_col, _ = meta
+            if conf_col is None:
+                continue
+            for raw_row in block[2:]:
+                if self._TABLE_SEP_RE.match(raw_row.strip()):
+                    continue
+                cells = [c.strip() for c in raw_row.strip().strip("|").split("|")]
+                id_cell = cells[id_col] if id_col < len(cells) else (cells[0] if cells else "")
+                ids = [m.upper() for m in self._TTP_ID_RE.findall(id_cell)]
+                if not ids or any(self._ROW_REJECT_RE.search(c) for c in cells):
+                    continue
+                if conf_col < len(cells) and self._LOW_CONF_RE.search(cells[conf_col]):
+                    low_conf_ids.update(ids)
+
+        # Pass 2: enforce ledger-event grounding and Medium/High confidence promotion threshold across all TTP tables.
+        out: list[str] = []
+        demoted: set[str] = set()
+        for is_ttp, block, meta in segments:
+            if not is_ttp or meta is None:
+                out.extend(block)
+                continue
+            id_col, conf_col, status_col = meta
+            out.append(block[0])
+            out.append(block[1])
+            for raw_row in block[2:]:
+                if self._TABLE_SEP_RE.match(raw_row.strip()):
+                    out.append(raw_row)
+                    continue
+                cells = [c.strip() for c in raw_row.strip().strip("|").split("|")]
+                id_cell = cells[id_col] if id_col < len(cells) else (cells[0] if cells else "")
+                ids = [m.upper() for m in self._TTP_ID_RE.findall(id_cell)]
+                if not ids or any(self._ROW_REJECT_RE.search(c) for c in cells):
+                    out.append(raw_row)
+                    continue
+                ev_nums = [num for span in self._EVENT_SPAN_RE.findall(raw_row) for num in re.findall(r"\d+", span)]
+                valid_evs = [f"event-{int(num)}" for num in ev_nums if self.ledger.has_event(f"event-{int(num)}")]
+                row_is_low = (
+                    (conf_col is not None and conf_col < len(cells) and bool(self._LOW_CONF_RE.search(cells[conf_col])))
+                    or all(t in low_conf_ids for t in ids)
+                )
+                reason = None
+                if not valid_evs:
+                    reason = "Weak (withheld by ECH: cites no valid ledger event)"
+                elif row_is_low:
+                    reason = "Weak (withheld by ECH: low-confidence hypothesis)"
+                if reason is None:
+                    out.append(raw_row)
+                    continue
+                if status_col < len(cells):
+                    cells[status_col] = reason
+                else:
+                    cells.append(reason)
+                demoted.update(ids)
+                out.append("| " + " | ".join(cells) + " |")
+        return "\n".join(out), sorted(demoted)
+
     def analysis_for_reporter(self, analysis_text: str, outcome: HandoffOutcome) -> str:
         """The analysis text the Reporter may see.
 
@@ -554,14 +777,26 @@ class InlineECH:
         """
         text = str(analysis_text or "")
         if outcome.accepted:
-            return strip_claim_tags(remove_claims_block(text)) if self.cited else text
+            cleaned = strip_claim_tags(remove_claims_block(text)) if self.cited else text
+            if self.cited:
+                cleaned, demoted_ttps = self._gate_mitre_tables(cleaned)
+                if demoted_ttps:
+                    self.handoffs.append({
+                        "edge": outcome.edge,
+                        "capsule_id": outcome.capsule_id,
+                        "action": "withheld_unanchored_ttps",
+                        "withheld_ttps": demoted_ttps,
+                    })
+            return cleaned
         capsule = self.ledger.capsule(outcome.capsule_id)
         flagged = sorted({v["claim_index"] for v in outcome.violations if v["claim_index"] is not None})
         flagged = [i for i in flagged if i < len(capsule.claims)]
         auto_tagged = 0
+        demoted_ttps: list[str] = []
         if self.cited:
             narrative, auto_tagged = auto_tag_lines(remove_claims_block(text), capsule.claims)
             text = strip_claim_tags(drop_tagged_lines(narrative, [capsule.claims[i].claim_id for i in flagged]))
+            text, demoted_ttps = self._gate_mitre_tables(text)
         else:
             line_index = self._line_index.get(outcome.capsule_id, [])
             drop_lines = {line_index[i] for i in flagged if i < len(line_index)}
@@ -572,6 +807,7 @@ class InlineECH:
             "status": outcome.status,
             "action": "withheld_claims",
             "withheld_claims": [claim_ref(capsule.capsule_id, capsule.claims[i].claim_id) for i in flagged],
+            "withheld_ttps": demoted_ttps,
             "capsule_level_violations": [v["code"] for v in outcome.violations if v["claim_index"] is None],
             "notes": outcome.notes,
             "auto_tagged_lines": auto_tagged,
@@ -675,6 +911,71 @@ class InlineECH:
                            for c in chosen], ensure_ascii=False)
 
     # ---------------------------------------------------------------- Reporter -> output
+    def report_for_output(self, report_text: str) -> str:
+        """Enforce ECH table/appendix invariants on final report before sealing (active in cited enforced mode)."""
+        text = str(report_text or "")
+        if not self.cited or not text.strip():
+            return text
+
+        text, demoted_ttps = self._gate_mitre_tables(text)
+        pruned_procs: list[str] = []
+
+        matches = list(self._APPENDIX_HEADING_RE.finditer(text))
+        if matches:
+            head_part = text[: matches[-1].end()]
+            app_body = text[matches[-1].end() :]
+
+            def _clean_proc_line(match: re.Match) -> str:
+                prefix, rhs = match.group(1), match.group(2)
+                raw_items = [tok.strip() for tok in rhs.split(",") if tok.strip()]
+                present_lower = {
+                    os.path.basename(tok.strip("`* ").replace("\\", "/")).lower()
+                    for tok in raw_items
+                }
+                kept: list[str] = []
+                seen_lower: set[str] = set()
+                for tok in raw_items:
+                    base = os.path.basename(tok.strip("`* ").replace("\\", "/")).lower()
+                    if not base:
+                        continue
+                    if base in self._TESTBED_INFRA_DAEMONS:
+                        pruned_procs.append(tok)
+                        continue
+                    canonical = self._shell_aliases.get(base)
+                    if canonical and canonical in present_lower:
+                        pruned_procs.append(tok)
+                        continue
+                    if base in seen_lower:
+                        continue
+                    seen_lower.add(base)
+                    kept.append(tok)
+                return f"{prefix}{', '.join(kept) if kept else 'None'}"
+
+            def _clean_file_line(match: re.Match) -> str:
+                prefix, rhs = match.group(1), match.group(2)
+                raw_items = [tok.strip() for tok in rhs.split(",") if tok.strip()]
+                kept: list[str] = []
+                for tok in raw_items:
+                    base = os.path.basename(tok.strip("`* ").replace("\\", "/")).lower()
+                    if base in self._TESTBED_INFRA_DAEMONS:
+                        pruned_procs.append(tok)
+                        continue
+                    kept.append(tok)
+                return f"{prefix}{', '.join(kept) if kept else 'None'}"
+
+            app_body = self._APPENDIX_PROC_LINE_RE.sub(_clean_proc_line, app_body)
+            app_body = self._APPENDIX_FILE_LINE_RE.sub(_clean_file_line, app_body)
+            text = head_part + app_body
+
+        if demoted_ttps or pruned_procs:
+            self.handoffs.append({
+                "edge": "reporter->output",
+                "action": "enforced_report_invariants",
+                "withheld_ttps": demoted_ttps,
+                "pruned_appendix_procs": pruned_procs,
+            })
+        return text
+
     def reporter_handoff(self, report_text: str) -> HandoffOutcome:
         analysis = self._latest.get((ANALYSIS_TASK, "ANALYSIS"))
         parents = [analysis] if analysis is not None else []

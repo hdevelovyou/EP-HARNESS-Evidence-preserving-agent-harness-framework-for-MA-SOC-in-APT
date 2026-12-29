@@ -11,8 +11,9 @@ $ErrorActionPreference = "Stop"
 $env:PYTHONIOENCODING = "utf-8"
 
 # 0. CHỈ SỬA TÊN KỊCH BẢN TẠI ĐÂY KHI CHẠY ("S23", "S11", "S20", "S16", "S07")
-$SCENARIO    = "S23"
+$SCENARIO    = "S16"
 $FORCE_RERUN = $false                 # Đặt $true nếu muốn chạy đè lại từ đầu kịch bản đã có sẵn trong thư mục runs/
+$ONLY_FULL   = $false               # Đặt $true nếu chỉ muốn chạy riêng Full_ep_harness để test nhanh rồi gộp bảng với 4 cấu hình cũ
 
 # Cấu hình mô hình & ngân sách chuẩn hóa cố định xuyên suốt 5 kịch bản
 $PROVIDER   = "deepseek"
@@ -22,13 +23,14 @@ $TASK_LIMIT = "350"                   # Bao phủ 100% sự kiện của cả 5 
 $TIMEOUT_S  = "600"                   # Timeout an toàn cho các kịch bản lớn S07, S16 (~140K input tokens)
 $EXP_NAME   = "pilot5_${SCENARIO}"
 
-$CONFIGS = @(
+$ALL_CONFIGS = @(
     "B0_masoc",
     "B1_structured_capsule",
     "L1_gate",
     "L2_semantic",
     "Full_ep_harness"
 )
+$CONFIGS = if ($ONLY_FULL) { @("Full_ep_harness") } else { $ALL_CONFIGS }
 
 # Dọn sạch các biến định tuyến kịch bản cũ có thể tồn đọng từ phiên PowerShell trước
 foreach ($staleVar in @("ARTIFACT_PATH", "SCENARIO_NAME", "GROUND_TRUTH_PATH", "SCENARIO_MANIFEST_PATH", "DOMAIN_PACK_PATH")) {
@@ -80,9 +82,12 @@ $env:ENABLE_TTP_RELATIONS_GRAPH = "true"
 $env:ENABLE_MITRE_MAPPER = "true"
 $env:ENABLE_LLM_REASONING_JUDGE = "false"
 
-# 3. Kiểm tra pre-flight (API key, file kịch bản, thư viện gốc DLL & snapshot LLM — không tốn API call)
-Write-Host "`n[CHECK] Kiểm tra pre-flight môi trường, kịch bản $SCENARIO & cấu hình LLM:" -ForegroundColor Yellow
-python -c "import os, json, scipy.spatial, sentence_transformers, chromadb; from dotenv import load_dotenv; load_dotenv('.env'); assert os.getenv('DEEPSEEK_API_KEY'), 'Thiếu DEEPSEEK_API_KEY trong .env!'; from src.extractor import EvidenceExtractor; from src.scenario_loader import resolve_scenario_runtime, load_scenario_ground_truth; spec = resolve_scenario_runtime(scenario='$SCENARIO'); gt = load_scenario_ground_truth(scenario_key=spec.scenario_key, artifact_path=spec.artifact_path); ex = EvidenceExtractor(); from agents.llm_config import get_llm_config_snapshot; print(json.dumps({'scenario': spec.scenario_key, 'artifact': spec.artifact_path, 'gt_ttps': len(gt.get('T_expert', [])), 'task_event_limit': ex.default_event_limit, 'llm': get_llm_config_snapshot(['coordinator','hunter','verifier','analyst','reporter','tools'])}, indent=2, ensure_ascii=False))"
+# 3. Kiểm tra pre-flight (API key, file kịch bản, NumPy Vector Retriever & snapshot LLM — không tốn API call)
+Write-Host "`n[CHECK] Kiểm tra pre-flight môi trường, kịch bản $SCENARIO, Vector DB & cấu hình LLM:" -ForegroundColor Yellow
+python -c "import os, json, scipy.spatial, sentence_transformers; from src.retriever import Retriever; r = Retriever(); assert r.collection.count() > 10000, 'Vector index rỗng!'; from dotenv import load_dotenv; load_dotenv('.env'); assert os.getenv('DEEPSEEK_API_KEY'), 'Thiếu DEEPSEEK_API_KEY trong .env!'; from src.extractor import EvidenceExtractor; from src.scenario_loader import resolve_scenario_runtime, load_scenario_ground_truth; spec = resolve_scenario_runtime(scenario='$SCENARIO'); gt = load_scenario_ground_truth(scenario_key=spec.scenario_key, artifact_path=spec.artifact_path); ex = EvidenceExtractor(); from agents.llm_config import get_llm_config_snapshot; print(json.dumps({'scenario': spec.scenario_key, 'artifact': spec.artifact_path, 'gt_ttps': len(gt.get('T_expert', [])), 'vector_docs': r.collection.count(), 'task_event_limit': ex.default_event_limit, 'llm': get_llm_config_snapshot(['coordinator','hunter','verifier','analyst','reporter','tools'])}, indent=2, ensure_ascii=False))"
+if ($LASTEXITCODE -ne 0) {
+    throw "Pre-flight check thất bại với mã lỗi $LASTEXITCODE"
+}
 
 # 4. Xem trước kế hoạch 5 runs (Dry-run)
 Write-Host "`n[PLAN] Lập kế hoạch 5 runs cho kịch bản $SCENARIO..." -ForegroundColor Yellow
@@ -107,8 +112,15 @@ if ($FORCE_RERUN) {
     $runArgs += "--no-resume"
 }
 python @runArgs
+if ($LASTEXITCODE -ne 0) {
+    throw "Thực thi pipeline thất bại với mã lỗi $LASTEXITCODE (dừng ngay để không gộp nhầm kết quả cũ)."
+}
 
 # 6. Xuất bảng tóm tắt nhanh & gom trọn bộ 3 bảng RQ1, RQ2, RQ3 ra experiments/$EXP_NAME/rq_tables.md
+if ($ONLY_FULL) {
+    # Khôi phục plan.json đủ 5 cấu hình (0 tốn API) để bảng tổng hợp vẫn gom đủ B0..L2 cũ + Full_ep_harness mới nhất
+    python -m ep_harness.experiments plan --name $EXP_NAME --configs $ALL_CONFIGS --scenarios $SCENARIO --repeats 1 | Out-Null
+}
 Write-Host "`n[SUMMARY] Tổng hợp kết quả & xuất bảng RQ1-RQ2-RQ3:" -ForegroundColor Cyan
 python -m ep_harness.experiments summarize --name $EXP_NAME
 python summarize_rq_tables.py --name $EXP_NAME
